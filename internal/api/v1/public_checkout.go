@@ -266,23 +266,23 @@ const checkoutHTML = `<!DOCTYPE html>
     }
     .btn-copy {
       appearance: none;
-      border: 1px solid rgba(26, 35, 50, 0.12);
-      background: rgba(26, 35, 50, 0.04);
-      color: var(--ink-soft);
+      border: 0;
       cursor: pointer;
-      padding: 5px 10px;
-      border-radius: 999px;
+      padding: 8px 14px;
+      border-radius: 10px;
       font-family: var(--font);
-      font-size: 0.78rem;
-      font-weight: 600;
+      font-size: 0.88rem;
+      font-weight: 700;
       line-height: 1;
-      transform: translateY(-2px);
+      color: #fff;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--ch) 82%, #fff), var(--ch-deep));
+      box-shadow: 0 6px 14px color-mix(in srgb, var(--ch) 28%, transparent);
+      transform: translateY(-3px);
     }
-    .btn-copy:active { opacity: 0.85; }
+    .btn-copy:active { transform: translateY(-1px); opacity: 0.94; }
     .btn-copy.ok {
-      border-color: color-mix(in srgb, var(--ok) 35%, transparent);
-      background: color-mix(in srgb, var(--ok) 12%, #fff);
-      color: var(--ok);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 75%, #fff), var(--ok));
+      box-shadow: 0 6px 14px color-mix(in srgb, var(--ok) 28%, transparent);
     }
     .countdown {
       display: inline-flex;
@@ -463,7 +463,7 @@ const checkoutHTML = `<!DOCTYPE html>
       .body { padding: 14px 16px 16px; }
       .amount-label { font-size: 0.74rem; }
       .amount { font-size: clamp(1.9rem, 9vw, 2.4rem); }
-      .btn-copy { padding: 4px 9px; font-size: 0.72rem; }
+      .btn-copy { padding: 7px 12px; font-size: 0.82rem; }
       .countdown { padding: 6px 10px; font-size: 0.82rem; }
       .lock { margin-top: 10px; padding: 8px 12px; font-size: 0.78rem; line-height: 1.4; }
       .pay-actions { margin-top: 10px; gap: 6px; }
