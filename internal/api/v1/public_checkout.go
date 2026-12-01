@@ -210,7 +210,14 @@ const checkoutHTML = `<!DOCTYPE html>
       justify-content: space-between;
       gap: 10px 12px;
     }
-    .qr-col { grid-area: qr; margin-top: 12px; }
+    .qr-col {
+      grid-area: qr;
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
     .act { grid-area: act; }
     .layout > .meta-line { grid-area: meta; }
     @media (min-width: 560px) {
@@ -221,7 +228,11 @@ const checkoutHTML = `<!DOCTYPE html>
         column-gap: 22px;
         align-items: start;
       }
-      .qr-col { margin-top: 0; }
+      .qr-col {
+        margin-top: 0;
+        align-items: stretch;
+        text-align: left;
+      }
       .layout.noqr {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "head" "act" "meta";
@@ -313,6 +324,7 @@ const checkoutHTML = `<!DOCTYPE html>
     }
     .qr-wrap {
       width: min(100%, 240px, 32dvh);
+      max-width: 100%;
       aspect-ratio: 1;
       margin: 0 auto;
       padding: 12px;
@@ -322,6 +334,7 @@ const checkoutHTML = `<!DOCTYPE html>
       box-shadow: 0 10px 24px rgba(26, 35, 50, 0.06);
       position: relative;
       overflow: hidden;
+      flex-shrink: 0;
     }
     @media (min-width: 560px) {
       .qr-wrap {
@@ -429,7 +442,9 @@ const checkoutHTML = `<!DOCTYPE html>
       .pay-actions { margin-top: 10px; gap: 6px; }
       .btn-pay { padding: 12px 14px; font-size: 0.95rem; }
       .btn-note { text-align: center; font-size: 0.74rem; }
-      .hint { margin-top: 8px; font-size: 0.8rem; line-height: 1.35; }
+      .qr-col { width: 100%; align-items: center; }
+      .qr-wrap { margin-left: auto; margin-right: auto; }
+      .hint { margin-top: 8px; font-size: 0.8rem; line-height: 1.35; text-align: center; width: 100%; }
       .banner { margin-top: 10px; padding: 10px 12px; font-size: 0.88rem; }
       .meta-line { margin-top: 10px; padding-top: 10px; font-size: 0.74rem; line-height: 1.4; }
       .qr-expired { justify-items: center; text-align: center; }
