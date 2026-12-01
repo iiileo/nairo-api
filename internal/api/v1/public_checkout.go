@@ -258,6 +258,32 @@ const checkoutHTML = `<!DOCTYPE html>
       opacity: 0.7;
       vertical-align: 0.12em;
     }
+    .amount-row {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-copy {
+      appearance: none;
+      border: 1px solid rgba(26, 35, 50, 0.12);
+      background: rgba(26, 35, 50, 0.04);
+      color: var(--ink-soft);
+      cursor: pointer;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-family: var(--font);
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1;
+      transform: translateY(-2px);
+    }
+    .btn-copy:active { opacity: 0.85; }
+    .btn-copy.ok {
+      border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+      background: color-mix(in srgb, var(--ok) 12%, #fff);
+      color: var(--ok);
+    }
     .countdown {
       display: inline-flex;
       align-items: center;
@@ -437,6 +463,7 @@ const checkoutHTML = `<!DOCTYPE html>
       .body { padding: 14px 16px 16px; }
       .amount-label { font-size: 0.74rem; }
       .amount { font-size: clamp(1.9rem, 9vw, 2.4rem); }
+      .btn-copy { padding: 4px 9px; font-size: 0.72rem; }
       .countdown { padding: 6px 10px; font-size: 0.82rem; }
       .lock { margin-top: 10px; padding: 8px 12px; font-size: 0.78rem; line-height: 1.4; }
       .pay-actions { margin-top: 10px; gap: 6px; }
@@ -733,7 +760,10 @@ const checkoutHTML = `<!DOCTYPE html>
       const channelTip = paid ? '付款已完成' : closed ? '订单已关闭' : expired ? '订单已过期，请重新下单' : ch.tip;
 
       let head = '<div><div class="amount-label">应付金额</div>';
-      head += '<div class="amount"><span>¥</span>' + payYuan + '</div></div>';
+      head += '<div class="amount-row">';
+      head +=   '<div class="amount"><span>¥</span>' + payYuan + '</div>';
+      head +=   '<button type="button" class="btn-copy" id="copyAmt" data-amount="' + payYuan + '" aria-label="复制金额">复制金额</button>';
+      head += '</div></div>';
       if (pending) {
         head += '<div class="countdown"><span>剩余</span><strong id="cd">' + fmtCountdown(remainSeconds() || d.expire_in) + '</strong></div>';
       }
@@ -800,9 +830,50 @@ const checkoutHTML = `<!DOCTYPE html>
 
       box.setAttribute('aria-busy', 'false');
       box.innerHTML = html;
+      bindCopyAmount();
       if (pending) updateCountdown();
       if (paid) scheduleReturn(d);
       notifyStatus(d);
+    }
+    function bindCopyAmount() {
+      const btn = document.getElementById('copyAmt');
+      if (!btn || btn.__bound) return;
+      btn.__bound = true;
+      btn.addEventListener('click', function () {
+        const text = String(btn.getAttribute('data-amount') || '').trim();
+        if (!text) return;
+        const done = function (ok) {
+          btn.classList.toggle('ok', !!ok);
+          btn.textContent = ok ? '已复制' : '复制失败';
+          setTimeout(function () {
+            btn.classList.remove('ok');
+            btn.textContent = '复制金额';
+          }, 1600);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { done(true); }).catch(function () {
+            done(fallbackCopy(text));
+          });
+        } else {
+          done(fallbackCopy(text));
+        }
+      });
+    }
+    function fallbackCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return !!ok;
+      } catch (_) {
+        return false;
+      }
     }
     postToParent('checkout.ready', {});
     load();
