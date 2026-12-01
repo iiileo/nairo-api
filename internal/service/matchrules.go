@@ -19,16 +19,20 @@ func compileRE(pat string) (*regexp.Regexp, error) {
 
 const SettingAppMatchRules = "app_payment_match_rules"
 
-// AppMatchRules App 通知匹配规则（服务端下发，后台可改）。
+// AppMatchRules App 通知匹配规则（四步：忽略 → 匹配 → 清洗 → 金额）。
+// 兼容旧字段 receive_keywords / outbound_keywords（读入时归一）。
 type AppMatchRules struct {
-	Version           int               `json:"version"`
-	UpdatedAt         string            `json:"updated_at,omitempty"`
-	WatchPackages     map[string]string `json:"watch_packages"`
-	ReceiveKeywords   []string          `json:"receive_keywords"`
-	OutboundKeywords  []string          `json:"outbound_keywords"`
-	IgnoreKeywords    []string          `json:"ignore_keywords"`
-	SanitizePatterns  []string          `json:"sanitize_patterns"`
-	AmountPatterns    []AmountPattern   `json:"amount_patterns"`
+	Version          int               `json:"version"`
+	UpdatedAt        string            `json:"updated_at,omitempty"`
+	WatchPackages    map[string]string `json:"watch_packages"`
+	IgnoreKeywords   []string          `json:"ignore_keywords"`
+	MatchKeywords    []string          `json:"match_keywords"`
+	SanitizePatterns []string          `json:"sanitize_patterns"`
+	AmountPatterns   []AmountPattern   `json:"amount_patterns"`
+
+	// 旧字段：仅反序列化兼容，写出时不带
+	ReceiveKeywords  []string `json:"receive_keywords,omitempty"`
+	OutboundKeywords []string `json:"outbound_keywords,omitempty"`
 }
 
 type AmountPattern struct {
@@ -39,29 +43,27 @@ type AmountPattern struct {
 
 func DefaultAppMatchRules() AppMatchRules {
 	return AppMatchRules{
-		Version: 1,
+		Version: 2,
 		WatchPackages: map[string]string{
 			"wechat": "com.tencent.mm",
 			"alipay": "com.eg.android.AlipayGphone",
 		},
-		ReceiveKeywords: []string{
-			"收款助手", "收款商业版", "成功收款", "已收款", "收款到账",
-			"个人收款码", "二维码收款", "收钱码",
-			"向你付款", "付款给你", "扫码向你付款", "通过扫码向你付款",
-			"收到一笔", "收款", "到账", "收钱", "入账",
-		},
-		OutboundKeywords: []string{
-			"你已支付", "你支付了", "付款成功", "支付成功", "已付款",
-			"转账成功", "向商家付款", "付款给",
-		},
 		IgnoreKeywords: []string{
 			"提现", "已打款", "转入零钱", "转入银行卡",
 			"经营账户提现", "结算到账", "佣金到账",
+			"你已支付", "你支付了", "付款成功", "支付成功", "已付款",
+			"转账成功", "向商家付款", "付款给",
 			"服务通知", "账单", "对账单", "月度", "活动",
 			"碰一下", "0元领", "限量发放", "恢复原价",
 			"昨日收款", "今日收款", "笔，总计", "笔总计",
 			"红包封面", "好友推荐", "新的朋友", "语音通话", "视频通话",
 			"正在通话", "表情包", "拍了拍",
+		},
+		MatchKeywords: []string{
+			"收款助手", "收款商业版", "成功收款", "已收款", "收款到账",
+			"个人收款码", "二维码收款", "收钱码",
+			"向你付款", "付款给你", "扫码向你付款", "通过扫码向你付款",
+			"收到一笔", "收款", "到账", "收钱", "入账",
 		},
 		SanitizePatterns: []string{
 			`\[\s*\d+\s*条\s*]`,
@@ -77,11 +79,6 @@ func DefaultAppMatchRules() AppMatchRules {
 			{
 				Name:  "currency",
 				Regex: `[¥￥]\s*([0-9]+(?:\.[0-9]{1,2})?)`,
-				Group: 1,
-			},
-			{
-				Name:  "plain",
-				Regex: `(?:成功收款|已收款|收款到账|个人收款码到账|二维码收款|收钱码到账|到账|收钱|入账)[^0-9¥￥元\[\]]{0,8}([0-9]+(?:\.[0-9]{1,2})?)(?!\s*条)`,
 				Group: 1,
 			},
 		},
@@ -118,6 +115,9 @@ func (s *PlatformService) SetAppMatchRules(ctx context.Context, in AppMatchRules
 	if rules.Version <= 0 {
 		rules.Version = 1
 	}
+	// 写出时去掉兼容字段
+	rules.ReceiveKeywords = nil
+	rules.OutboundKeywords = nil
 	b, err := json.Marshal(rules)
 	if err != nil {
 		return AppMatchRules{}, err
@@ -166,10 +166,23 @@ func normalizeMatchRules(in AppMatchRules) AppMatchRules {
 	if len(out.WatchPackages) == 0 {
 		out.WatchPackages = def.WatchPackages
 	}
-	out.ReceiveKeywords = cleanStrings(out.ReceiveKeywords)
-	out.OutboundKeywords = cleanStrings(out.OutboundKeywords)
-	out.IgnoreKeywords = cleanStrings(out.IgnoreKeywords)
+
+	// 兼容旧 receive_keywords → match_keywords
+	out.MatchKeywords = cleanStrings(out.MatchKeywords)
+	if len(out.MatchKeywords) == 0 {
+		out.MatchKeywords = cleanStrings(out.ReceiveKeywords)
+	}
+	if len(out.MatchKeywords) == 0 {
+		out.MatchKeywords = def.MatchKeywords
+	}
+
+	// 忽略 + 旧 outbound 合并
+	out.IgnoreKeywords = cleanStrings(append(out.IgnoreKeywords, out.OutboundKeywords...))
 	out.SanitizePatterns = cleanStrings(out.SanitizePatterns)
+
+	out.ReceiveKeywords = nil
+	out.OutboundKeywords = nil
+
 	if len(out.AmountPatterns) == 0 {
 		out.AmountPatterns = def.AmountPatterns
 	} else {
@@ -193,13 +206,13 @@ func normalizeMatchRules(in AppMatchRules) AppMatchRules {
 		}
 		out.AmountPatterns = cleaned
 	}
-	if len(out.ReceiveKeywords) == 0 {
-		out.ReceiveKeywords = def.ReceiveKeywords
-	}
 	return out
 }
 
 func validateMatchRules(rules AppMatchRules) error {
+	if len(rules.MatchKeywords) == 0 {
+		return fmt.Errorf("match_keywords required")
+	}
 	if len(rules.AmountPatterns) == 0 {
 		return fmt.Errorf("amount_patterns required")
 	}

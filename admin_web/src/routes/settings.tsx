@@ -178,11 +178,17 @@ function SystemSettingsPage() {
         channel,
         package_name,
       }))
+      const matchKw = r.match_keywords?.length
+        ? r.match_keywords
+        : r.receive_keywords || []
+      const ignoreKw = [
+        ...(r.ignore_keywords || []),
+        ...(r.outbound_keywords || []),
+      ].filter((v, i, arr) => v && arr.indexOf(v) === i)
       rulesForm.setFieldsValue({
         version: r.version,
-        receive_keywords: r.receive_keywords || [],
-        outbound_keywords: r.outbound_keywords || [],
-        ignore_keywords: r.ignore_keywords || [],
+        match_keywords: matchKw,
+        ignore_keywords: ignoreKw,
         sanitize_patterns: r.sanitize_patterns || [],
         amount_patterns: (r.amount_patterns || []).map((p) => ({
           name: p.name,
@@ -652,8 +658,7 @@ function SystemSettingsPage() {
                     }
                     const body: AppMatchRules = {
                       version: Number(values.version) || 1,
-                      receive_keywords: values.receive_keywords || [],
-                      outbound_keywords: values.outbound_keywords || [],
+                      match_keywords: values.match_keywords || [],
                       ignore_keywords: values.ignore_keywords || [],
                       sanitize_patterns: values.sanitize_patterns || [],
                       amount_patterns: amount_patterns.map((p) => ({
@@ -681,27 +686,14 @@ function SystemSettingsPage() {
                   items={[
                     {
                       key: 'keywords',
-                      label: '关键词',
+                      label: '①② 关键词',
                       children: (
                         <Row gutter={16}>
-                          <Col xs={24} lg={8}>
-                            <Form.Item
-                              name="receive_keywords"
-                              label="收款正向关键词"
-                              extra="命中任一才视为可能的收款通知"
-                            >
-                              <Select
-                                mode="tags"
-                                tokenSeparators={[',', '，', '\n']}
-                                placeholder="回车添加"
-                              />
-                            </Form.Item>
-                          </Col>
-                          <Col xs={24} lg={8}>
+                          <Col xs={24} lg={12}>
                             <Form.Item
                               name="ignore_keywords"
-                              label="忽略关键词"
-                              extra="提现、结算等到自己账户"
+                              label="① 忽略关键词"
+                              extra="命中任一则直接忽略（含出款、提现、营销等）"
                             >
                               <Select
                                 mode="tags"
@@ -710,8 +702,13 @@ function SystemSettingsPage() {
                               />
                             </Form.Item>
                           </Col>
-                          <Col xs={24} lg={8}>
-                            <Form.Item name="outbound_keywords" label="转出/支付噪声">
+                          <Col xs={24} lg={12}>
+                            <Form.Item
+                              name="match_keywords"
+                              label="② 匹配关键词"
+                              extra="须命中至少一词，才继续解析金额"
+                              rules={[{ required: true, message: '至少配置一个匹配关键词' }]}
+                            >
                               <Select
                                 mode="tags"
                                 tokenSeparators={[',', '，', '\n']}
@@ -724,13 +721,13 @@ function SystemSettingsPage() {
                     },
                     {
                       key: 'amount',
-                      label: '清洗与金额',
+                      label: '③④ 清洗与金额',
                       children: (
                         <>
                           <Form.Item
                             name="sanitize_patterns"
-                            label="金额解析前清洗正则"
-                            extra="例如去掉微信汇总角标 [2条]"
+                            label="③ 文本清洗正则"
+                            extra="取金额前去掉噪声，例如微信汇总角标 [2条]"
                           >
                             <Select
                               mode="tags"
@@ -740,7 +737,7 @@ function SystemSettingsPage() {
                             />
                           </Form.Item>
                           <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
-                            金额正则（按顺序匹配）
+                            ④ 金额正则（按顺序匹配）
                           </Typography.Text>
                           <Form.List name="amount_patterns">
                             {(fields, { add, remove }) => (

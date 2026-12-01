@@ -84,9 +84,12 @@ export type AppMatchRules = {
   version: number
   updated_at?: string
   watch_packages: Record<string, string>
-  receive_keywords: string[]
-  outbound_keywords: string[]
   ignore_keywords: string[]
+  match_keywords: string[]
+  /** @deprecated 读入兼容 */
+  receive_keywords?: string[]
+  /** @deprecated 读入兼容，并入 ignore */
+  outbound_keywords?: string[]
   sanitize_patterns: string[]
   amount_patterns: AmountPattern[]
 }
