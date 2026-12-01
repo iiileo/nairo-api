@@ -1,4 +1,14 @@
-import { clearSession, getRenew, getToken, setSession, type ConsoleUser } from './auth'
+import {
+  accessExpiresAtMs,
+  clearSession,
+  getRenew,
+  getToken,
+  hasSession,
+  redirectToLogin,
+  setSession,
+  shouldRefreshAccess,
+  type ConsoleUser,
+} from './auth'
 
 export class ApiError extends Error {
   status: number
@@ -22,6 +32,11 @@ export type TokenBundle = {
 
 let refreshPromise: Promise<boolean> | null = null
 
+/**
+ * 用 refresh token 换取新的 access + refresh（双 token 轮换）。
+ * - 401/403：会话失效，清本地并返回 false
+ * - 网络错误：不清会话，返回 false（下次可重试）
+ */
 async function tryRefresh(): Promise<boolean> {
   const renew = getRenew()
   if (!renew) return false
@@ -31,15 +46,22 @@ async function tryRefresh(): Promise<boolean> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ renew }),
     })
-    if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
       clearSession()
       return false
     }
+    if (!res.ok) {
+      return false
+    }
     const data = (await res.json()) as TokenBundle
+    if (!data?.token || !data?.renew) {
+      clearSession()
+      return false
+    }
     setSession(data.token, data.renew, data.user)
     return true
   } catch {
-    clearSession()
+    // 网络抖动：保留 refresh，勿误清会话
     return false
   }
 }
@@ -53,6 +75,18 @@ async function refreshOnce(): Promise<boolean> {
   return refreshPromise
 }
 
+/** 进入页面 / 发请求前：若 access 过期则先用 refresh 换新双 token */
+export async function ensureAuth(): Promise<boolean> {
+  if (!hasSession()) return false
+  if (!shouldRefreshAccess()) return !!getToken()
+  const ok = await refreshOnce()
+  if (ok && getToken()) return true
+  // 刷新失败时：若旧 access 其实还没过期，继续用（避免网络抖动误杀）
+  const exp = accessExpiresAtMs()
+  if (getToken() && exp != null && Date.now() < exp - 5_000) return true
+  return false
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -60,6 +94,19 @@ async function request<T>(
   auth = true,
   retried = false,
 ): Promise<T> {
+  if (auth) {
+    await ensureAuth()
+    if (!getToken()) {
+      if (!getRenew()) {
+        clearSession()
+        redirectToLogin()
+        throw new ApiError(401, 'unauthorized')
+      }
+      // 有 refresh 但暂时刷新失败（多为网络）：提示重试，不清会话
+      throw new ApiError(401, 'session_refresh_failed', '登录状态刷新失败，请重试')
+    }
+  }
+
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (auth) {
@@ -81,9 +128,11 @@ async function request<T>(
     }
   }
   if (res.status === 401 && auth && !retried) {
+    // access 已失效：强制用 refresh 再换一副双 token 后重试一次
     const ok = await refreshOnce()
     if (ok) return request<T>(method, path, body, auth, true)
     clearSession()
+    redirectToLogin()
     throw new ApiError(401, data?.error || 'unauthorized')
   }
   if (!res.ok) {

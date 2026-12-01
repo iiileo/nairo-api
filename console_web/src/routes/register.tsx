@@ -2,8 +2,8 @@ import { Link, createFileRoute, redirect, useNavigate } from '@tanstack/react-ro
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { BrandMark } from '@/components/BrandMark'
-import { ApiError, api } from '@/lib/api'
-import { getToken, setSession } from '@/lib/auth'
+import { ApiError, api, ensureAuth } from '@/lib/api'
+import { hasSession, setSession } from '@/lib/auth'
 import { createGeetestSession, type GeetestSession } from '@/lib/geetest'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -11,8 +11,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 export const Route = createFileRoute('/register')({
-  beforeLoad: () => {
-    if (getToken()) throw redirect({ to: '/' })
+  beforeLoad: async () => {
+    if (!hasSession()) return
+    if (await ensureAuth()) throw redirect({ to: '/' })
   },
   component: RegisterPage,
 })

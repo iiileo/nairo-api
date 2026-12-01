@@ -37,7 +37,9 @@ function WalletPage() {
         setConfigured(st.configured)
         setIsPayUser(Boolean(st.is_platform_pay_user))
       })
-      .catch(() => toast.error('加载失败'))
+      .catch((err) => {
+        toast.error(err instanceof ApiError && err.status === 401 ? '登录已过期' : '加载失败，请刷新重试')
+      })
   }, [])
 
   async function startRecharge() {

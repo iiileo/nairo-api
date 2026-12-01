@@ -41,8 +41,13 @@ function OverviewPage() {
         const d = await api.dashboard()
         if (cancelled) return
         setData(d)
-      } catch {
-        if (!cancelled) setError('加载失败')
+      } catch (err) {
+        if (cancelled) return
+        if (err instanceof ApiError && err.status === 401) {
+          setError('登录已过期，请重新登录')
+          return
+        }
+        setError(err instanceof ApiError ? err.detail || err.code : '加载失败，请刷新重试')
       }
     })()
     return () => {

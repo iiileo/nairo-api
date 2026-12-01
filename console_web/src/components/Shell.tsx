@@ -160,6 +160,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
+    // 心跳会走 ensureAuth：定期用 refresh 续双 token，避免页面停着看时 access 过期后整页「加载失败」
     const tick = () => {
       api.heartbeat().catch(() => {})
     }
