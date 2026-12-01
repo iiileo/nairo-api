@@ -258,31 +258,29 @@ const checkoutHTML = `<!DOCTYPE html>
       opacity: 0.7;
       vertical-align: 0.12em;
     }
-    .amount-row {
-      display: inline-flex;
-      align-items: baseline;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
     .btn-copy {
       appearance: none;
       border: 0;
       cursor: pointer;
-      padding: 8px 14px;
-      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: min(100%, 240px);
+      margin: 12px auto 0;
+      padding: 11px 16px;
+      border-radius: 12px;
       font-family: var(--font);
-      font-size: 0.88rem;
+      font-size: 0.95rem;
       font-weight: 700;
       line-height: 1;
       color: #fff;
       background: linear-gradient(180deg, color-mix(in srgb, var(--ch) 82%, #fff), var(--ch-deep));
-      box-shadow: 0 6px 14px color-mix(in srgb, var(--ch) 28%, transparent);
-      transform: translateY(-3px);
+      box-shadow: 0 8px 18px color-mix(in srgb, var(--ch) 28%, transparent);
     }
-    .btn-copy:active { transform: translateY(-1px); opacity: 0.94; }
+    .btn-copy:active { transform: translateY(1px); opacity: 0.94; }
     .btn-copy.ok {
       background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 75%, #fff), var(--ok));
-      box-shadow: 0 6px 14px color-mix(in srgb, var(--ok) 28%, transparent);
+      box-shadow: 0 8px 18px color-mix(in srgb, var(--ok) 28%, transparent);
     }
     .countdown {
       display: inline-flex;
@@ -463,7 +461,7 @@ const checkoutHTML = `<!DOCTYPE html>
       .body { padding: 14px 16px 16px; }
       .amount-label { font-size: 0.74rem; }
       .amount { font-size: clamp(1.9rem, 9vw, 2.4rem); }
-      .btn-copy { padding: 7px 12px; font-size: 0.82rem; }
+      .btn-copy { margin-top: 10px; padding: 10px 14px; font-size: 0.9rem; }
       .countdown { padding: 6px 10px; font-size: 0.82rem; }
       .lock { margin-top: 10px; padding: 8px 12px; font-size: 0.78rem; line-height: 1.4; }
       .pay-actions { margin-top: 10px; gap: 6px; }
@@ -760,10 +758,7 @@ const checkoutHTML = `<!DOCTYPE html>
       const channelTip = paid ? '付款已完成' : closed ? '订单已关闭' : expired ? '订单已过期，请重新下单' : ch.tip;
 
       let head = '<div><div class="amount-label">应付金额</div>';
-      head += '<div class="amount-row">';
-      head +=   '<div class="amount"><span>¥</span>' + payYuan + '</div>';
-      head +=   '<button type="button" class="btn-copy" id="copyAmt" data-amount="' + payYuan + '" aria-label="复制金额">复制金额</button>';
-      head += '</div></div>';
+      head += '<div class="amount"><span>¥</span>' + payYuan + '</div></div>';
       if (pending) {
         head += '<div class="countdown"><span>剩余</span><strong id="cd">' + fmtCountdown(remainSeconds() || d.expire_in) + '</strong></div>';
       }
@@ -798,6 +793,7 @@ const checkoutHTML = `<!DOCTYPE html>
       let qrCol = '';
       if (showQr) {
         qrCol += '<div class="qr-wrap"><img alt="付款二维码" src="' + qr + '" /></div>';
+        qrCol += '<button type="button" class="btn-copy" id="copyAmt" data-amount="' + payYuan + '" aria-label="复制金额">复制金额 ¥' + payYuan + '</button>';
         if (ch.id === 'wechat' && isMobile()) {
           qrCol += '<p class="hint">请<strong>截图</strong>后使用<b>微信</b>扫一扫完成付款</p>';
         } else if (alipayLink) {
