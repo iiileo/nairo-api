@@ -535,12 +535,13 @@ const checkoutHTML = `<!DOCTYPE html>
     let lastPostedKey = '';
 
     function channelMeta(ch) {
+      const mobile = isMobile();
       if (ch === 'wechat') {
         return {
           id: 'wechat',
           name: '微信',
           title: '请使用微信支付',
-          tip: '打开微信扫一扫完成付款',
+          tip: mobile ? '请截图后用微信扫一扫' : '打开微信扫一扫完成付款',
           btn: '打开微信付款',
           icon: ICON_WECHAT,
         };
@@ -549,7 +550,7 @@ const checkoutHTML = `<!DOCTYPE html>
         id: 'alipay',
         name: '支付宝',
         title: '请使用支付宝支付',
-        tip: '打开支付宝扫一扫完成付款',
+        tip: mobile ? '可点按钮跳转，或截图后扫码' : '打开支付宝扫一扫完成付款',
         btn: '打开支付宝付款',
         icon: ICON_ALIPAY,
       };
@@ -746,6 +747,10 @@ const checkoutHTML = `<!DOCTYPE html>
         act += '<a class="btn-pay" href="' + alipayLink + '">' + ch.icon + ch.btn + '</a>';
         act += '<div class="btn-note">跳转后请确认金额为 ¥' + payYuan + '</div>';
         act += '</div>';
+      } else if (pending && ch.id === 'wechat' && isMobile()) {
+        act += '<div class="pay-actions">';
+        act += '<div class="btn-note">手机请先<strong>截图</strong>本页，再打开微信扫一扫识别付款</div>';
+        act += '</div>';
       }
       if (paid) {
         act += '<div class="banner ok">付款成功</div>';
@@ -763,7 +768,13 @@ const checkoutHTML = `<!DOCTYPE html>
       let qrCol = '';
       if (showQr) {
         qrCol += '<div class="qr-wrap"><img alt="付款二维码" src="' + qr + '" /></div>';
-        qrCol += '<p class="hint">' + (alipayLink ? '也可截图后用<b>' + ch.name + '</b>扫码' : '请使用<b>' + ch.name + '</b>扫一扫完成付款') + '</p>';
+        if (ch.id === 'wechat' && isMobile()) {
+          qrCol += '<p class="hint">请<strong>截图</strong>后使用<b>微信</b>扫一扫完成付款</p>';
+        } else if (alipayLink) {
+          qrCol += '<p class="hint">也可截图后用<b>' + ch.name + '</b>扫码</p>';
+        } else {
+          qrCol += '<p class="hint">请使用<b>' + ch.name + '</b>扫一扫完成付款</p>';
+        }
       } else if (pending && !qr && !alipayLink) {
         qrCol += '<div class="banner err">暂无收款码，请稍后重试或联系商家</div>';
       } else if (closed) {
