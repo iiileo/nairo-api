@@ -39,6 +39,7 @@ import {
   type UserItem,
 } from '@/lib/api'
 import { getToken } from '@/lib/auth'
+import { formatDateTime } from '@/lib/format'
 
 const icon = { size: 14, strokeWidth: 2 }
 const menuIcon = { size: 15, strokeWidth: 2 }
@@ -183,7 +184,9 @@ function SystemSettingsPage() {
       const res = await api.matchRules()
       const r = res.rules
       setRulesHint(res.hint)
-      setRulesMeta(`v${r.version}${r.updated_at ? ` · ${r.updated_at}` : ''}`)
+      setRulesMeta(
+        `v${r.version}${r.updated_at ? ` · ${formatDateTime(r.updated_at)}` : ''}`,
+      )
       const packages = Object.entries(r.watch_packages || {}).map(([channel, package_name]) => ({
         channel,
         package_name,

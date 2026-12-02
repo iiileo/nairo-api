@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { AdminLayout } from '@/components/AdminLayout'
 import { ApiError, api, type OrphanItem } from '@/lib/api'
 import { getToken } from '@/lib/auth'
-import { fenToYuan, statusLabel } from '@/lib/format'
+import { fenToYuan, formatDateTime, statusLabel } from '@/lib/format'
 
 const icon = { size: 14, strokeWidth: 2 }
 
@@ -146,6 +146,7 @@ function OrphansPage() {
               title: '上报时间',
               dataIndex: 'reported_at',
               width: 180,
+              render: (v: string) => formatDateTime(v),
             },
             {
               title: '操作',

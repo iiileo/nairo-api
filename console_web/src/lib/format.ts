@@ -8,9 +8,14 @@ export function feeLabel(bps: number | null | undefined): string {
   return `${(n / 100).toFixed(2)}%`
 }
 
+/** 统一展示：YYYY-MM-DD HH:mm:ss */
 export function shortTime(v: string | null | undefined): string {
   if (!v) return '—'
   const d = new Date(v)
   if (Number.isNaN(d.getTime())) return v
-  return d.toLocaleString('zh-CN', { hour12: false })
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  )
 }

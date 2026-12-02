@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { AdminLayout } from '@/components/AdminLayout'
 import { ApiError, api, type OrderItem } from '@/lib/api'
 import { getToken } from '@/lib/auth'
-import { fenToYuan, statusLabel } from '@/lib/format'
+import { fenToYuan, formatDateTime, statusLabel } from '@/lib/format'
 
 const icon = { size: 14, strokeWidth: 2 }
 
@@ -186,6 +186,12 @@ function OrdersPage() {
               dataIndex: 'settle_type',
               width: 72,
               render: (v: string) => statusLabel(v),
+            },
+            {
+              title: '支付时间',
+              dataIndex: 'paid_at',
+              width: 180,
+              render: (v?: string | null) => formatDateTime(v),
             },
             {
               title: '操作',

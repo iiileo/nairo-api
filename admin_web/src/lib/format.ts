@@ -2,6 +2,18 @@ export function fenToYuan(cents: number) {
   return (cents / 100).toFixed(2)
 }
 
+/** 统一展示：YYYY-MM-DD HH:mm:ss */
+export function formatDateTime(v: string | number | Date | null | undefined): string {
+  if (v === null || v === undefined || v === '') return '—'
+  const d = v instanceof Date ? v : new Date(v)
+  if (Number.isNaN(d.getTime())) return String(v)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  )
+}
+
 export function yuanToFen(yuan: string | number) {
   const n = typeof yuan === 'number' ? yuan : Number(yuan)
   if (!Number.isFinite(n)) return 0
