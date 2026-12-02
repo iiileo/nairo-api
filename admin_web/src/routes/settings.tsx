@@ -712,9 +712,11 @@ function SystemSettingsPage() {
               <Form
                 form={rulesForm}
                 layout="vertical"
-                onFinish={async (values) => {
+                onFinish={async () => {
                   setSavingRules(true)
                   try {
+                    // Tabs 未切换时子面板可能未挂载；取全量 store，避免 amount/packages 丢值
+                    const values = rulesForm.getFieldsValue(true)
                     const amount_patterns = ((values.amount_patterns || []) as AmountPattern[]).filter(
                       (p) => String(p?.regex || '').trim(),
                     )
@@ -771,6 +773,7 @@ function SystemSettingsPage() {
                     {
                       key: 'keywords',
                       label: '①② 关键词',
+                      forceRender: true,
                       children: (
                         <Row gutter={16}>
                           <Col xs={24} lg={12}>
@@ -806,6 +809,7 @@ function SystemSettingsPage() {
                     {
                       key: 'amount',
                       label: '③④ 清洗与金额',
+                      forceRender: true,
                       children: (
                         <>
                           <Form.Item
@@ -900,6 +904,7 @@ function SystemSettingsPage() {
                     {
                       key: 'packages',
                       label: '监听包名',
+                      forceRender: true,
                       children: (
                         <Form.List name="watch_packages">
                           {(fields, { add, remove }) => (
