@@ -3,9 +3,10 @@
 # ---------- 前端：console / admin ----------
 FROM node:22-bookworm-slim AS web
 WORKDIR /src
-RUN corepack enable
-COPY console_web/package.json console_web/pnpm-lock.yaml ./console_web/
-COPY admin_web/package.json admin_web/pnpm-lock.yaml ./admin_web/
+# 固定 pnpm，避免 corepack 拉到带 skills 审批的大版本导致 CI 非交互失败
+RUN corepack enable && corepack prepare pnpm@10.26.0 --activate
+COPY console_web/package.json console_web/pnpm-lock.yaml console_web/pnpm-workspace.yaml console_web/.npmrc ./console_web/
+COPY admin_web/package.json admin_web/pnpm-lock.yaml admin_web/pnpm-workspace.yaml admin_web/.npmrc ./admin_web/
 RUN cd console_web && pnpm install --frozen-lockfile \
  && cd ../admin_web && pnpm install --frozen-lockfile
 COPY console_web ./console_web
