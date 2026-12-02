@@ -358,7 +358,7 @@ export const api = {
       gen_time: string
     },
   ) =>
-    request<{ ok: boolean }>(
+    request<{ ok: boolean; dev_print?: boolean }>(
       'POST',
       '/api/v1/console/register/send-code',
       { email, ...(captcha || {}) },

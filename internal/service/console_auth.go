@@ -74,26 +74,26 @@ func (s *ConsoleAuthService) Login(ctx context.Context, login, password, userAge
 	return s.issueSession(ctx, u, userAgent)
 }
 
-func (s *ConsoleAuthService) SendRegisterCode(ctx context.Context, email string, proof geetest.Proof) error {
+func (s *ConsoleAuthService) SendRegisterCode(ctx context.Context, email string, proof geetest.Proof) (devPrint bool, err error) {
 	if !s.rt.RegisterEnabled() {
-		return ErrRegisterDisabled
+		return false, ErrRegisterDisabled
 	}
-	email, err := normalizeEmail(email)
+	email, err = normalizeEmail(email)
 	if err != nil {
-		return fmt.Errorf("%w: email", ErrInvalid)
+		return false, fmt.Errorf("%w: email", ErrInvalid)
 	}
 	if s.rt.GeetestEnabled() {
 		g := s.rt.Geetest()
 		if err := geetest.Validate(ctx, g.CaptchaID, g.CaptchaKey, proof); err != nil {
-			return ErrCaptchaFailed
+			return false, ErrCaptchaFailed
 		}
 	}
 	exists, err := s.db.Ent().User.Query().Where(user.EmailEQ(email)).Exist(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if exists {
-		return ErrConflict
+		return false, ErrConflict
 	}
 	latest, err := s.db.Ent().EmailVerification.Query().
 		Where(
@@ -103,20 +103,20 @@ func (s *ConsoleAuthService) SendRegisterCode(ctx context.Context, email string,
 		Order(ent.Desc(emailverification.FieldCreatedAt)).
 		First(ctx)
 	if err != nil && !ent.IsNotFound(err) {
-		return err
+		return false, err
 	}
 	if err == nil && time.Since(latest.CreatedAt) < sendCodeCooldownSec*time.Second {
-		return ErrRateLimited
+		return false, ErrRateLimited
 	}
 
 	code, err := randomDigits(6)
 	if err != nil {
-		return err
+		return false, err
 	}
 	ttl := s.rt.ConsoleCodeTTLSeconds()
 	id, err := snowflake.NextID()
 	if err != nil {
-		return err
+		return false, err
 	}
 	_, err = s.db.Ent().EmailVerification.Create().
 		SetID(id).
@@ -126,14 +126,18 @@ func (s *ConsoleAuthService) SendRegisterCode(ctx context.Context, email string,
 		SetExpiresAt(time.Now().UTC().Add(time.Duration(ttl) * time.Second)).
 		Save(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	subject := "Nairo 注册验证码"
 	body := fmt.Sprintf("您的注册验证码是 %s，%d 分钟内有效。如非本人操作请忽略。", code, ttl/60)
-	if err := s.mailer.Send(ctx, email, subject, body); err != nil {
-		return fmt.Errorf("send mail: %w", err)
+	res, err := s.mailer.Send(ctx, email, subject, body)
+	if err != nil {
+		if strings.Contains(err.Error(), "smtp not configured") {
+			return false, ErrSMTPNotConfigured
+		}
+		return false, fmt.Errorf("%w: %v", ErrMailFailed, err)
 	}
-	return nil
+	return res.DevPrint, nil
 }
 
 type RegisterInput struct {

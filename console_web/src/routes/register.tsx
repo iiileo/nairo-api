@@ -25,6 +25,8 @@ const errMsg: Record<string, string> = {
   captcha_failed: '人机验证失败，请重试',
   register_disabled: '注册已关闭，请联系管理员',
   invalid_request: '请检查邮箱、密码与确认密码',
+  smtp_not_configured: '邮件服务未配置，请联系管理员在后台填写 SMTP',
+  mail_failed: '邮件发送失败，请检查 SMTP 配置或稍后重试',
 }
 
 function RegisterPage() {
@@ -132,8 +134,12 @@ function RegisterPage() {
           return
         }
       }
-      await api.sendRegisterCode(email.trim(), captcha)
-      toast.success('验证码已发送，请查收邮箱')
+      const res = await api.sendRegisterCode(email.trim(), captcha)
+      if (res.dev_print) {
+        toast.message('开发模式：验证码已写入服务端日志，未发真实邮件（请在后台配置 SMTP）')
+      } else {
+        toast.success('验证码已发送，请查收邮箱')
+      }
       setCooldown(60)
     } catch (err) {
       const code = err instanceof ApiError ? err.code : ''

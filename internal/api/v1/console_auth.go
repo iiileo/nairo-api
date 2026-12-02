@@ -68,16 +68,17 @@ func (h *ConsoleAuthHandler) SendRegisterCode(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_body"})
 		return
 	}
-	if err := h.auth.SendRegisterCode(c.Request.Context(), req.Email, geetest.Proof{
+	devPrint, err := h.auth.SendRegisterCode(c.Request.Context(), req.Email, geetest.Proof{
 		LotNumber:     req.LotNumber,
 		CaptchaOutput: req.CaptchaOutput,
 		PassToken:     req.PassToken,
 		GenTime:       req.GenTime,
-	}); err != nil {
+	})
+	if err != nil {
 		writeConsoleAuthErr(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "dev_print": devPrint})
 }
 
 func (h *ConsoleAuthHandler) Register(c *gin.Context) {
@@ -191,6 +192,10 @@ func writeConsoleAuthErr(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "captcha_failed"})
 	case errors.Is(err, service.ErrRegisterDisabled):
 		c.JSON(http.StatusForbidden, gin.H{"error": "register_disabled"})
+	case errors.Is(err, service.ErrSMTPNotConfigured):
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "smtp_not_configured"})
+	case errors.Is(err, service.ErrMailFailed):
+		c.JSON(http.StatusBadGateway, gin.H{"error": "mail_failed"})
 	case errors.Is(err, service.ErrInvalid):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
 	default:
