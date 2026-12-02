@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -12,10 +11,6 @@ import (
 	"nairo/api_service/ent/platformsetting"
 	"nairo/api_service/internal/snowflake"
 )
-
-func compileRE(pat string) (*regexp.Regexp, error) {
-	return regexp.Compile(pat)
-}
 
 const SettingAppMatchRules = "app_payment_match_rules"
 
@@ -223,14 +218,11 @@ func validateMatchRules(rules AppMatchRules) error {
 	if len(rules.AmountPatterns) == 0 {
 		return fmt.Errorf("amount_patterns_required")
 	}
+	// 金额/清洗正则由 Android（Java Regex）执行，支持 lookaround；
+	// 不可用 Go RE2 编译校验，否则默认 yuan 规则会误拒。
 	for _, p := range rules.AmountPatterns {
-		if _, err := compileRE(p.Regex); err != nil {
-			return fmt.Errorf("bad amount pattern %q: %v", p.Name, err)
-		}
-	}
-	for _, pat := range rules.SanitizePatterns {
-		if _, err := compileRE(pat); err != nil {
-			return fmt.Errorf("bad sanitize pattern: %v", err)
+		if strings.TrimSpace(p.Regex) == "" {
+			return fmt.Errorf("amount_patterns_required")
 		}
 	}
 	return nil
