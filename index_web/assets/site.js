@@ -117,7 +117,7 @@
           if (window.lucide) window.lucide.createIcons();
           return;
         }
-        location.href = x.d.pay_page || '/demo/' + x.d.order_id;
+        location.href = x.d.pay_page || x.d.pay_url || ('/checkout/' + x.d.order_id);
       })
       .catch(function () {
         errEl.textContent = '网络错误';

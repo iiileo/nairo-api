@@ -104,7 +104,7 @@ func (s *RechargeService) CreatePublicDemo(ctx context.Context, amountCents int,
 		Channel:     channel,
 		Purpose:     PurposeTest,
 		OutPrefix:   "DEMO",
-		PayPagePath: func(oid int64) string { return fmt.Sprintf("/demo/%d", oid) },
+		PayPagePath: func(oid int64) string { return fmt.Sprintf("/checkout/%d", oid) },
 	})
 }
 

@@ -29,7 +29,8 @@ func (h *PublicCheckoutHandler) GetJSON(c *gin.Context) {
 		mapOrderErr(c, err)
 		return
 	}
-	if o.Purpose != "" && o.Purpose != service.PurposeCollect {
+	// collect=商户收款；test=首页公开试付。手续费充值仍走 /console/pay。
+	if o.Purpose != "" && o.Purpose != service.PurposeCollect && o.Purpose != service.PurposeTest {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not_found"})
 		return
 	}
@@ -37,9 +38,11 @@ func (h *PublicCheckoutHandler) GetJSON(c *gin.Context) {
 	if o.PayCodeID != nil {
 		code, _ = h.orders.GetPayCode(c.Request.Context(), *o.PayCodeID)
 	}
-	c.JSON(http.StatusOK, buildPayOrderView(o, code, payOrderOpts{
-		OnlyPendingCode: true,
-	}))
+	opts := payOrderOpts{OnlyPendingCode: true}
+	if o.Purpose == service.PurposeTest {
+		opts.Warning = "演示支付金额不会退回。"
+	}
+	c.JSON(http.StatusOK, buildPayOrderView(o, code, opts))
 }
 
 func (h *PublicCheckoutHandler) Page(c *gin.Context) {
@@ -766,6 +769,9 @@ const checkoutHTML = `<!DOCTYPE html>
       let act = '';
       if (pending) {
         act += '<div class="lock">请支付指定金额 <em>¥' + payYuan + '</em>，多付少付均无法到账</div>';
+        if (d.warning) {
+          act += '<div class="btn-note" style="margin-top:8px">' + String(d.warning) + '</div>';
+        }
       }
       if (alipayLink) {
         act += '<div class="pay-actions">';
@@ -781,6 +787,8 @@ const checkoutHTML = `<!DOCTYPE html>
         act += '<div class="banner ok">付款成功</div>';
         if (safeReturnURL(d.return_url)) {
           act += '<div class="pay-actions"><a class="btn-pay" id="rl" href="#"><span>立即返回商家' + (inFrame ? '' : '（<span id="rt">3</span>s）') + '</span></a></div>';
+        } else if (d.purpose === 'test') {
+          act += '<div class="pay-actions"><a class="btn-pay" href="/">返回首页</a></div>';
         }
       }
       else if (closed) act += '<div class="banner err">订单已关闭</div>';
