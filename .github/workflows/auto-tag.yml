@@ -1,6 +1,7 @@
 name: Auto tag
 
-# main 合并/推送后自动打下一个 patch tag；tag 推送会触发 Docker image（amd64+arm64）
+# main 推送：自动打下一个 patch tag，并直接调用 Docker 构建（amd64+arm64）
+# 说明：GITHUB_TOKEN 推送的 tag 不会再触发其他 workflow，故在此显式调用 Docker image
 on:
   push:
     branches: [main]
@@ -14,16 +15,20 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   tag:
     runs-on: ubuntu-latest
+    outputs:
+      skipped: ${{ steps.skip.outputs.skip }}
+      version: ${{ steps.bump.outputs.version }}
+      tag: ${{ steps.bump.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Skip conditions
         id: skip
@@ -34,15 +39,16 @@ jobs:
             echo "commit message requests skip tag"
             exit 0
           fi
-          # 已在当前 commit 打过 tag 则跳过
           if git tag --points-at HEAD | grep -qE '^v[0-9]'; then
+            TAG=$(git tag --points-at HEAD | grep -E '^v[0-9]' | head -1)
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "HEAD already tagged: $(git tag --points-at HEAD | tr '\n' ' ')"
+            echo "HEAD already tagged: ${TAG}"
             exit 0
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
       - name: Bump and push tag
+        id: bump
         if: steps.skip.outputs.skip != 'true'
         env:
           BUMP: ${{ github.event_name == 'workflow_dispatch' && inputs.bump || 'patch' }}
@@ -58,15 +64,11 @@ jobs:
             MINOR=$(echo "$VER" | cut -d. -f2)
             PATCH=$(echo "$VER" | cut -d. -f3)
             MAJOR=${MAJOR:-0}; MINOR=${MINOR:-0}; PATCH=${PATCH:-0}
-          fi
-          case "$BUMP" in
-            major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
-            minor) MINOR=$((MINOR+1)); PATCH=0 ;;
-            *)     PATCH=$((PATCH+1)) ;;
-          esac
-          # 无历史 tag 时首次从 v0.1.0 开始（上面 PATCH 已是 0，但 patch bump 会变成 1）
-          if [ -z "$LATEST" ] && [ "$BUMP" = "patch" ]; then
-            MAJOR=0; MINOR=1; PATCH=0
+            case "$BUMP" in
+              major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
+              minor) MINOR=$((MINOR+1)); PATCH=0 ;;
+              *)     PATCH=$((PATCH+1)) ;;
+            esac
           fi
           NEW="v${MAJOR}.${MINOR}.${PATCH}"
           echo "latest=${LATEST:-<none>} bump=${BUMP} -> ${NEW}"
@@ -74,4 +76,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$NEW" -m "Release ${NEW}"
           git push origin "$NEW"
-          echo "Pushed ${NEW}"
+          echo "version=${MAJOR}.${MINOR}.${PATCH}" >> "$GITHUB_OUTPUT"
+          echo "tag=${NEW}" >> "$GITHUB_OUTPUT"
+
+  docker:
+    needs: tag
+    if: needs.tag.outputs.skipped != 'true' && needs.tag.outputs.tag != ''
+    uses: ./.github/workflows/docker.yml
+    with:
+      version: ${{ needs.tag.outputs.version }}
+      ref: ${{ needs.tag.outputs.tag }}
+    secrets: inherit

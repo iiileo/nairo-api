@@ -1,14 +1,25 @@
 name: Docker image
 
-# 仅 tag 打包；main 推送不构建镜像
+# 仅 tag 打包（人工 push tag / 手动触发 / 被 Auto tag 调用）
+# main 推送不会走这里
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      version:
+        description: "无 v 前缀的版本号，如 0.1.0"
+        required: true
+        type: string
+      ref:
+        description: "构建所用 git ref（tag 名或 sha）"
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
-        description: "已存在的版本 tag（如 v1.2.3），留空则构建当前默认分支 HEAD（仅调试）"
-        required: false
+        description: "已存在的版本 tag（如 v1.2.3）"
+        required: true
         type: string
 
 permissions:
@@ -24,24 +35,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Resolve ref
+        id: ref
+        run: |
+          if [ -n "${{ inputs.ref }}" ]; then
+            REF="${{ inputs.ref }}"
+            VER="${{ inputs.version }}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            REF="${{ inputs.tag }}"
+            VER="${REF#v}"
+          else
+            REF="${GITHUB_REF_NAME}"
+            VER="${REF#v}"
+          fi
+          echo "ref=${REF}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ steps.ref.outputs.ref }}
 
       - name: Image version args
         id: ver
         run: |
-          if [ -n "${{ inputs.tag }}" ]; then
-            REF="${{ inputs.tag }}"
-          else
-            REF="${GITHUB_REF_NAME}"
-          fi
-          VER="${REF#v}"
-          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "version=${{ steps.ref.outputs.version }}" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "buildtime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-          echo "ref=${REF}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -62,10 +82,9 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' || inputs.tag != '' }}
-            type=semver,pattern={{version}},value=v${{ steps.ver.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=v${{ steps.ver.outputs.version }}
+            type=raw,value=latest
             type=raw,value=${{ steps.ver.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ steps.ver.outputs.version }}
             type=sha,prefix=sha-,format=short
           labels: |
             org.opencontainers.image.title=nairo-api
