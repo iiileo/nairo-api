@@ -147,9 +147,12 @@ func NewRouter(
 			adm := apiV1.Group("/admin")
 			{
 				adm.POST("/login", middleware.RateLimit(1, 5), adminAuth.Login)
+				adm.GET("/setup", middleware.RateLimit(1, 10), adminAuth.SetupStatus)
+				adm.POST("/setup", middleware.RateLimit(1, 3), adminAuth.Setup)
 				authz := adm.Group("")
 				authz.Use(middleware.AdminAuth(adminTM))
 				{
+					authz.POST("/me/password", adminAuth.ChangePassword)
 					authz.GET("/users", adminUsers.List)
 					authz.POST("/users", adminUsers.Create)
 					authz.POST("/users/:id", adminUsers.Update)

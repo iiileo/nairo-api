@@ -172,12 +172,22 @@ curl -sf "$BASE/api/v1/console/accounts" -H "Authorization: Bearer $TOKEN" \
 echo delete_account_ok
 
 echo "== admin =="
-ADM=$(curl -sf -X POST "$BASE/api/v1/admin/login" \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin123"}')
+ADMIN_USER="${SMOKE_ADMIN_USER:-admin}"
+ADMIN_PASS="${SMOKE_ADMIN_PASS:-SmokeTest!234}"
+SETUP=$(curl -sf "$BASE/api/v1/admin/setup" || true)
+NEED=$(echo "$SETUP" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("needed", False))' 2>/dev/null || echo False)
+if [ "$NEED" = "True" ]; then
+  ADM=$(curl -sf -X POST "$BASE/api/v1/admin/setup" \
+    -H 'Content-Type: application/json' \
+    -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\",\"name\":\"smoke\"}")
+else
+  ADM=$(curl -sf -X POST "$BASE/api/v1/admin/login" \
+    -H 'Content-Type: application/json' \
+    -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}")
+fi
 AT=$(echo "$ADM" | json_get '["token"]')
 curl -sf "$BASE/api/v1/admin/users" -H "Authorization: Bearer $AT" \
-  | python3 -c 'import sys,json; assert len(json.load(sys.stdin)["items"])>=1'
+  | python3 -c 'import sys,json; assert "items" in json.load(sys.stdin)'
 echo admin_ok
 
 echo "== order + manual set status =="

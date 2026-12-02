@@ -8,6 +8,7 @@ import (
 	"nairo/api_service/ent/admin"
 	"nairo/api_service/internal/mysql"
 	"nairo/api_service/internal/pkg/secrethash"
+	"nairo/api_service/internal/snowflake"
 )
 
 type AdminAuthService struct {
@@ -31,4 +32,74 @@ func (s *AdminAuthService) Login(ctx context.Context, username, password string)
 		return nil, ErrUnauthorized
 	}
 	return a, nil
+}
+
+func (s *AdminAuthService) NeedsSetup(ctx context.Context) (bool, error) {
+	n, err := s.db.Ent().Admin.Query().Count(ctx)
+	if err != nil {
+		return false, err
+	}
+	return n == 0, nil
+}
+
+type SetupAdminInput struct {
+	Username string
+	Password string
+	Name     string
+}
+
+func (s *AdminAuthService) Setup(ctx context.Context, in SetupAdminInput) (*ent.Admin, error) {
+	needed, err := s.NeedsSetup(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !needed {
+		return nil, ErrConflict
+	}
+	username := strings.TrimSpace(in.Username)
+	password := in.Password
+	name := strings.TrimSpace(in.Name)
+	if username == "" || len(password) < 8 {
+		return nil, ErrInvalid
+	}
+	if name == "" {
+		name = "超级管理员"
+	}
+	hash, err := secrethash.HashPassword(password)
+	if err != nil {
+		return nil, err
+	}
+	id, err := snowflake.NextID()
+	if err != nil {
+		return nil, err
+	}
+	return s.db.Ent().Admin.Create().
+		SetID(id).
+		SetUsername(username).
+		SetPasswordHash(hash).
+		SetName(name).
+		SetStatus("active").
+		Save(ctx)
+}
+
+func (s *AdminAuthService) ChangePassword(ctx context.Context, adminID int64, oldPassword, newPassword string) error {
+	if len(newPassword) < 8 {
+		return ErrInvalid
+	}
+	a, err := s.db.Ent().Admin.Get(ctx, adminID)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return ErrUnauthorized
+		}
+		return err
+	}
+	if a.Status != "active" || !secrethash.CheckPassword(a.PasswordHash, oldPassword) {
+		return ErrUnauthorized
+	}
+	hash, err := secrethash.HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Ent().Admin.UpdateOneID(adminID).SetPasswordHash(hash).Save(ctx)
+	return err
 }

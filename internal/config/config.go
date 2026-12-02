@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -87,8 +86,6 @@ type ConsoleConfig struct {
 	CodeTTLSeconds     int64  `mapstructure:"code_ttl_seconds"`
 	// RegisterEnabled：是否开放商户自助注册（可用后台热更新覆盖）
 	RegisterEnabled bool `mapstructure:"register_enabled"`
-	// BootstrapDemo：是否自动种子 user01（prod 默认关闭）
-	BootstrapDemo bool `mapstructure:"bootstrap_demo"`
 }
 
 type SMTPConfig struct {
@@ -140,11 +137,6 @@ func NewConfig() (*Config, error) {
 	if !strings.HasPrefix(cfg.Web.AdminBasePath, "/") {
 		cfg.Web.AdminBasePath = "/" + cfg.Web.AdminBasePath
 	}
-	if isProdMode(cfg.Server.Mode) {
-		if _, set := os.LookupEnv("CONSOLE_BOOTSTRAP_DEMO"); !set {
-			cfg.Console.BootstrapDemo = false
-		}
-	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -171,7 +163,6 @@ func (c *Config) Validate() error {
 	}{
 		{"ADMIN_JWT_SECRET", c.Admin.JWTSecret, []string{"", "nairo-dev-secret-change-me"}},
 		{"CONSOLE_JWT_SECRET", c.Console.JWTSecret, []string{"", "nairo-console-dev-secret-change-me"}},
-		{"ADMIN_BOOTSTRAP_PASSWORD", c.Admin.BootstrapPassword, []string{"", "admin123"}},
 		{"SECURITY_MASTER_KEY", c.Security.MasterKey, []string{""}},
 	}
 	for _, w := range weak {
@@ -183,6 +174,11 @@ func (c *Config) Validate() error {
 		}
 		if len(v) < 16 {
 			return fmt.Errorf("prod config: %s too short (min 16)", w.name)
+		}
+	}
+	if bp := strings.TrimSpace(c.Admin.BootstrapPassword); bp != "" {
+		if bp == "admin123" || len(bp) < 8 {
+			return fmt.Errorf("prod config: set a strong ADMIN_BOOTSTRAP_PASSWORD (min 8, not default)")
 		}
 	}
 	if c.SMTP.DevPrint {
@@ -213,15 +209,14 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("admin.enabled", true)
 	v.SetDefault("admin.jwt_secret", "nairo-dev-secret-change-me")
 	v.SetDefault("admin.access_ttl_seconds", 86400)
-	v.SetDefault("admin.bootstrap_username", "admin")
-	v.SetDefault("admin.bootstrap_password", "admin123")
+	v.SetDefault("admin.bootstrap_username", "")
+	v.SetDefault("admin.bootstrap_password", "")
 	v.SetDefault("console.jwt_secret", "nairo-console-dev-secret-change-me")
 	v.SetDefault("console.access_ttl_seconds", 900)
 	v.SetDefault("console.refresh_ttl_seconds", 604800)
 	v.SetDefault("console.default_fee_rate_bps", 100)
 	v.SetDefault("console.code_ttl_seconds", 600)
 	v.SetDefault("console.register_enabled", true)
-	v.SetDefault("console.bootstrap_demo", true)
 	v.SetDefault("smtp.host", "")
 	v.SetDefault("smtp.port", 587)
 	v.SetDefault("smtp.user", "")
@@ -263,7 +258,6 @@ func bindEnvs(v *viper.Viper) {
 	_ = v.BindEnv("console.default_fee_rate_bps", "CONSOLE_DEFAULT_FEE_RATE_BPS")
 	_ = v.BindEnv("console.code_ttl_seconds", "CONSOLE_CODE_TTL_SECONDS")
 	_ = v.BindEnv("console.register_enabled", "CONSOLE_REGISTER_ENABLED")
-	_ = v.BindEnv("console.bootstrap_demo", "CONSOLE_BOOTSTRAP_DEMO")
 	_ = v.BindEnv("smtp.host", "SMTP_HOST")
 	_ = v.BindEnv("smtp.port", "SMTP_PORT")
 	_ = v.BindEnv("smtp.user", "SMTP_USER")

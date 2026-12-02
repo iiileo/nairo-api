@@ -146,6 +146,16 @@ export type RuntimeConfigPatch = {
 export const api = {
   login: (username: string, password: string) =>
     request<LoginResult>('POST', '/api/v1/admin/login', { username, password }, false),
+  setupStatus: () => request<{ needed: boolean }>('GET', '/api/v1/admin/setup', undefined, false),
+  setup: (username: string, password: string, name?: string) =>
+    request<LoginResult>(
+      'POST',
+      '/api/v1/admin/setup',
+      { username, password, ...(name ? { name } : {}) },
+      false,
+    ),
+  changePassword: (old_password: string, new_password: string) =>
+    request<{ ok: boolean }>('POST', '/api/v1/admin/me/password', { old_password, new_password }),
   users: (limit = 50, offset = 0) =>
     request<{ items: UserItem[] }>(`GET`, `/api/v1/admin/users?limit=${limit}&offset=${offset}`),
   createUser: (body: { email?: string; phone?: string; password: string; fee_rate_bps?: number }) =>

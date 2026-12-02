@@ -13,6 +13,8 @@ import (
 	"go.uber.org/fx"
 )
 
+// Bootstrap 仅在显式配置 ADMIN_BOOTSTRAP_USERNAME + ADMIN_BOOTSTRAP_PASSWORD
+// 且库中尚无管理员时创建账号；不再内置默认口令。
 func Bootstrap(lc fx.Lifecycle, cfg *config.Config, db *mysql.Client, log *logger.Logger) {
 	if cfg == nil || !cfg.Admin.Enabled {
 		return
@@ -26,7 +28,17 @@ func Bootstrap(lc fx.Lifecycle, cfg *config.Config, db *mysql.Client, log *logge
 			if n > 0 {
 				return nil
 			}
-			hash, err := secrethash.HashPassword(cfg.Admin.BootstrapPassword)
+			username := strings.TrimSpace(cfg.Admin.BootstrapUsername)
+			password := cfg.Admin.BootstrapPassword
+			if username == "" || strings.TrimSpace(password) == "" {
+				log.Info(ctx, "admin bootstrap skipped: no admins yet; set ADMIN_BOOTSTRAP_* or use /api/v1/admin/setup")
+				return nil
+			}
+			if len(password) < 8 {
+				log.Info(ctx, "admin bootstrap skipped: ADMIN_BOOTSTRAP_PASSWORD too short (min 8)")
+				return nil
+			}
+			hash, err := secrethash.HashPassword(password)
 			if err != nil {
 				return err
 			}
@@ -36,7 +48,7 @@ func Bootstrap(lc fx.Lifecycle, cfg *config.Config, db *mysql.Client, log *logge
 			}
 			a, err := db.Ent().Admin.Create().
 				SetID(id).
-				SetUsername(strings.TrimSpace(cfg.Admin.BootstrapUsername)).
+				SetUsername(username).
 				SetPasswordHash(hash).
 				SetName("超级管理员").
 				SetStatus("active").

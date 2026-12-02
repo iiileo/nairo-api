@@ -67,7 +67,6 @@ func main() {
 		),
 		fx.Invoke(admin.Bootstrap),
 		fx.Invoke(runtimeconfig.Bootstrap),
-		fx.Invoke(service.BootstrapConsoleDemo),
 		fx.Invoke(service.RegisterHeartbeatWatch),
 		fx.Invoke(service.RegisterNotifyWorker),
 		fx.Invoke(service.RegisterAmountLockCleanup),

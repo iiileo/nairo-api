@@ -1,4 +1,5 @@
 import {
+  KeyRound,
   ListOrdered,
   LogOut,
   Menu as MenuIcon,
@@ -144,6 +145,14 @@ export function AdminLayout({
           <Dropdown
             menu={{
               items: [
+                {
+                  key: 'password',
+                  icon: <KeyRound {...iconProps} />,
+                  label: '修改密码',
+                  onClick: () => {
+                    void navigate({ to: '/settings' })
+                  },
+                },
                 {
                   key: 'logout',
                   icon: <LogOut {...iconProps} />,

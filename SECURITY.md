@@ -11,9 +11,8 @@
 - `SERVER_MODE=prod` 时必须使用强随机的：
   - `ADMIN_JWT_SECRET`
   - `CONSOLE_JWT_SECRET`
-  - `ADMIN_BOOTSTRAP_PASSWORD`
   - `SECURITY_MASTER_KEY`（≥16 字符，用于密封 App Secret）
-- 关闭演示账号：`CONSOLE_BOOTSTRAP_DEMO=false`
+- 不要提交或依赖默认管理员口令；首次安装通过后台初始化，或仅在空库时用强口令的 `ADMIN_BOOTSTRAP_*`
 - 生产环境关闭 `SMTP_DEV_PRINT`，配置真实 SMTP
 - `PAY_PUBLIC_BASE_URL` 使用公网 HTTPS
 - 定期轮换密钥；轮换 `SECURITY_MASTER_KEY` 前请先确认已有密封数据的迁移方案

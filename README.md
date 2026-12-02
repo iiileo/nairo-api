@@ -71,10 +71,7 @@ go run ./cmd/server
 | 管理后台 | http://127.0.0.1:8088/admin_nairo/ （路径可由 `WEB_ADMIN_BASE_PATH` 配置） |
 | 健康检查 | http://127.0.0.1:8088/healthz |
 
-本地默认（仅 `SERVER_MODE=local`）：
-
-- Admin：`admin` / `admin123`（首次启动种子）
-- 演示商户：`user01` / `user01`（`CONSOLE_BOOTSTRAP_DEMO=true` 时）
+管理后台无内置默认账号。首次访问 `/admin_nairo/` 时按提示创建管理员；也可通过环境变量 `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` 在空库时自动创建。登录后可在「系统设置 → 管理员账号」修改密码。
 
 ### Docker
 
@@ -97,8 +94,8 @@ cd console_web && npm i && npm run dev
 ## 生产检查清单
 
 1. `SERVER_MODE=prod`
-2. 设置强随机：`ADMIN_JWT_SECRET`、`CONSOLE_JWT_SECRET`、`ADMIN_BOOTSTRAP_PASSWORD`、`SECURITY_MASTER_KEY`（≥16）
-3. `CONSOLE_BOOTSTRAP_DEMO=false`，修改或删除默认 Admin 口令
+2. 设置强随机：`ADMIN_JWT_SECRET`、`CONSOLE_JWT_SECRET`、`SECURITY_MASTER_KEY`（≥16）
+3. 首次部署后在管理后台创建管理员，或仅在空库时设置强口令的 `ADMIN_BOOTSTRAP_*`
 4. `SMTP_DEV_PRINT=false` + 真实 SMTP；`PAY_PUBLIC_BASE_URL` 为公网 HTTPS
 5. 配置 `SERVER_ALLOWED_ORIGINS`（如需要浏览器跨域）
 6. 备份：`./scripts/backup_mysql.sh`；恢复：`./scripts/restore_mysql.sh <file.sql.gz>`

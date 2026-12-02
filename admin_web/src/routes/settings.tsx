@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import {
   CreditCard,
+  KeyRound,
   Mail,
   MinusCircle,
   Plus,
@@ -43,6 +44,7 @@ const icon = { size: 14, strokeWidth: 2 }
 const menuIcon = { size: 15, strokeWidth: 2 }
 
 type SettingsTab =
+  | 'account'
   | 'smtp'
   | 'pay'
   | 'console'
@@ -54,6 +56,12 @@ const TAB_META: Record<
   SettingsTab,
   { label: string; title: string; desc: string; icon: ReactNode }
 > = {
+  account: {
+    label: '管理员账号',
+    title: '管理员账号',
+    desc: '修改当前登录管理员的密码。',
+    icon: <KeyRound {...menuIcon} />,
+  },
   smtp: {
     label: '邮件 SMTP',
     title: '邮件 SMTP',
@@ -105,6 +113,8 @@ function SystemSettingsPage() {
   const [payForm] = Form.useForm()
   const [rulesForm] = Form.useForm()
   const [runtimeForm] = Form.useForm()
+  const [passwordForm] = Form.useForm()
+  const [savingPassword, setSavingPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [rulesLoading, setRulesLoading] = useState(false)
   const [runtimeLoading, setRuntimeLoading] = useState(false)
@@ -304,6 +314,77 @@ function SystemSettingsPage() {
               ) : null}
             </Typography.Paragraph>
           </div>
+
+          {tab === 'account' ? (
+            <Card
+              size="small"
+              variant="borderless"
+              styles={{ body: { padding: 0 }, root: { boxShadow: 'none' } }}
+            >
+              <Form
+                form={passwordForm}
+                layout="vertical"
+                style={{ maxWidth: 420 }}
+                onFinish={async (values) => {
+                  setSavingPassword(true)
+                  try {
+                    await api.changePassword(values.old_password, values.new_password)
+                    message.success('密码已更新')
+                    passwordForm.resetFields()
+                  } catch (err) {
+                    message.error(
+                      err instanceof ApiError
+                        ? err.code === 'invalid_old_password'
+                          ? '原密码不正确'
+                          : err.code === 'invalid_password'
+                            ? '新密码至少 8 位'
+                            : err.code
+                        : '修改失败',
+                    )
+                  } finally {
+                    setSavingPassword(false)
+                  }
+                }}
+              >
+                <Form.Item
+                  name="old_password"
+                  label="原密码"
+                  rules={[{ required: true, message: '请输入原密码' }]}
+                >
+                  <Input.Password autoComplete="current-password" />
+                </Form.Item>
+                <Form.Item
+                  name="new_password"
+                  label="新密码"
+                  rules={[
+                    { required: true, message: '请输入新密码' },
+                    { min: 8, message: '至少 8 位' },
+                  ]}
+                >
+                  <Input.Password autoComplete="new-password" placeholder="至少 8 位" />
+                </Form.Item>
+                <Form.Item
+                  name="confirm_password"
+                  label="确认新密码"
+                  dependencies={['new_password']}
+                  rules={[
+                    { required: true, message: '请再次输入新密码' },
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        if (!value || getFieldValue('new_password') === value) return Promise.resolve()
+                        return Promise.reject(new Error('两次输入的密码不一致'))
+                      },
+                    }),
+                  ]}
+                >
+                  <Input.Password autoComplete="new-password" />
+                </Form.Item>
+                <Button type="primary" htmlType="submit" loading={savingPassword}>
+                  保存新密码
+                </Button>
+              </Form>
+            </Card>
+          ) : null}
 
           {tab === 'smtp' ? (
             <Card
