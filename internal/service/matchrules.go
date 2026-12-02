@@ -107,6 +107,12 @@ func (s *PlatformService) GetAppMatchRules(ctx context.Context) (AppMatchRules, 
 }
 
 func (s *PlatformService) SetAppMatchRules(ctx context.Context, in AppMatchRules) (AppMatchRules, error) {
+	// 保存前先清洗金额正则；空列表不得静默回填默认，需明确拒绝。
+	cleanedAmounts := cleanAmountPatterns(in.AmountPatterns)
+	if len(cleanedAmounts) == 0 {
+		return AppMatchRules{}, fmt.Errorf("%w: amount_patterns_required", ErrInvalid)
+	}
+	in.AmountPatterns = cleanedAmounts
 	rules := normalizeMatchRules(in)
 	if err := validateMatchRules(rules); err != nil {
 		return AppMatchRules{}, fmt.Errorf("%w: %s", ErrInvalid, err.Error())
@@ -183,30 +189,31 @@ func normalizeMatchRules(in AppMatchRules) AppMatchRules {
 	out.ReceiveKeywords = nil
 	out.OutboundKeywords = nil
 
-	if len(out.AmountPatterns) == 0 {
-		out.AmountPatterns = def.AmountPatterns
-	} else {
-		cleaned := make([]AmountPattern, 0, len(out.AmountPatterns))
-		for _, p := range out.AmountPatterns {
-			p.Name = strings.TrimSpace(p.Name)
-			p.Regex = strings.TrimSpace(p.Regex)
-			if p.Regex == "" {
-				continue
-			}
-			if p.Group <= 0 {
-				p.Group = 1
-			}
-			if p.Name == "" {
-				p.Name = fmt.Sprintf("p%d", len(cleaned)+1)
-			}
-			cleaned = append(cleaned, p)
-		}
-		if len(cleaned) == 0 {
-			cleaned = def.AmountPatterns
-		}
-		out.AmountPatterns = cleaned
+	cleaned := cleanAmountPatterns(out.AmountPatterns)
+	if len(cleaned) == 0 {
+		cleaned = def.AmountPatterns
 	}
+	out.AmountPatterns = cleaned
 	return out
+}
+
+func cleanAmountPatterns(in []AmountPattern) []AmountPattern {
+	cleaned := make([]AmountPattern, 0, len(in))
+	for _, p := range in {
+		p.Name = strings.TrimSpace(p.Name)
+		p.Regex = strings.TrimSpace(p.Regex)
+		if p.Regex == "" {
+			continue
+		}
+		if p.Group <= 0 {
+			p.Group = 1
+		}
+		if p.Name == "" {
+			p.Name = fmt.Sprintf("p%d", len(cleaned)+1)
+		}
+		cleaned = append(cleaned, p)
+	}
+	return cleaned
 }
 
 func validateMatchRules(rules AppMatchRules) error {
@@ -214,7 +221,7 @@ func validateMatchRules(rules AppMatchRules) error {
 		return fmt.Errorf("match_keywords required")
 	}
 	if len(rules.AmountPatterns) == 0 {
-		return fmt.Errorf("amount_patterns required")
+		return fmt.Errorf("amount_patterns_required")
 	}
 	for _, p := range rules.AmountPatterns {
 		if _, err := compileRE(p.Regex); err != nil {

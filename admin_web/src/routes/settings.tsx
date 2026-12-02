@@ -715,16 +715,12 @@ function SystemSettingsPage() {
                 onFinish={async (values) => {
                   setSavingRules(true)
                   try {
-                    const amount_patterns = (values.amount_patterns || []) as AmountPattern[]
+                    const amount_patterns = ((values.amount_patterns || []) as AmountPattern[]).filter(
+                      (p) => String(p?.regex || '').trim(),
+                    )
                     if (!amount_patterns.length) {
                       message.error('至少保留一条金额正则')
                       return
-                    }
-                    for (const p of amount_patterns) {
-                      if (!String(p?.regex || '').trim()) {
-                        message.error('金额正则不能为空')
-                        return
-                      }
                     }
                     const watch_packages: Record<string, string> = {}
                     for (const row of values.watch_packages || []) {
@@ -753,7 +749,14 @@ function SystemSettingsPage() {
                     message.success('匹配规则已保存')
                     await loadRules()
                   } catch (err) {
-                    message.error(err instanceof ApiError ? err.code : '保存失败')
+                    const code = err instanceof ApiError ? err.code : ''
+                    message.error(
+                      code.includes('amount_patterns')
+                        ? '至少保留一条金额正则'
+                        : code.includes('match_keywords')
+                          ? '至少保留一条匹配关键词'
+                          : code || '保存失败',
+                    )
                   } finally {
                     setSavingRules(false)
                   }
@@ -867,8 +870,15 @@ function SystemSettingsPage() {
                                         type="text"
                                         danger
                                         icon={<MinusCircle {...icon} />}
-                                        onClick={() => remove(field.name)}
+                                        onClick={() => {
+                                          if (fields.length <= 1) {
+                                            message.warning('至少保留一条金额正则')
+                                            return
+                                          }
+                                          remove(field.name)
+                                        }}
                                         disabled={fields.length <= 1}
+                                        title="至少保留一条金额正则"
                                       />
                                     </Col>
                                   </Row>
