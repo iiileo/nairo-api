@@ -22,9 +22,12 @@ WORKDIR /src
 ARG VERSION=dev
 ARG COMMIT=none
 ARG BUILDTIME=unknown
+# CI 默认官方代理；国内本机构建可 --build-arg GOPROXY=https://goproxy.cn,direct
+ARG GOPROXY=https://proxy.golang.org,direct
+ARG GOSUMDB=sum.golang.org
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local \
-    GOPROXY=https://goproxy.cn,direct \
-    GOSUMDB=sum.golang.google.cn
+    GOPROXY=${GOPROXY} \
+    GOSUMDB=${GOSUMDB}
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .

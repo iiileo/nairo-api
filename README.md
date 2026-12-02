@@ -75,12 +75,47 @@ go run ./cmd/server
 
 ### Docker
 
+本地构建：
+
 ```bash
 cp .env.example .env
 docker compose up -d --build
 ```
 
 Compose 默认把 API 映射到 `8088`，MySQL 通过 `host.docker.internal` 访问宿主机（可用环境变量覆盖）。
+
+### 发布镜像（GitHub Actions → GHCR）
+
+推送 `main` 或打 `v*` tag 会自动构建并推送到：
+
+```text
+ghcr.io/iiileo/nairo-api
+```
+
+常用标签：
+
+| 触发 | 镜像标签 |
+|------|----------|
+| `main` | `main`、`sha-<short>` |
+| `v1.2.3` | `1.2.3`、`1.2`、`latest`、`sha-<short>` |
+
+也可在 Actions 里手动跑 **Docker image** workflow。
+
+拉取示例：
+
+```bash
+docker pull ghcr.io/iiileo/nairo-api:latest
+# 或指定版本
+docker pull ghcr.io/iiileo/nairo-api:1.0.0
+```
+
+若仓库/Package 为私有，需先：
+
+```bash
+echo $GITHUB_TOKEN | docker login ghcr.io -u USERNAME --password-stdin
+```
+
+公开仓库的 Package 若拉不下来，到 GitHub → Packages → `nairo-api` → Package settings 设为 Public。
 
 ### 前端开发
 

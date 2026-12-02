@@ -7,7 +7,11 @@ services:
         VERSION: ${VERSION:-dev}
         COMMIT: ${COMMIT:-none}
         BUILDTIME: ${BUILDTIME:-unknown}
-    image: nairo-api:${VERSION:-dev}
+        # 国内本机构建可保持默认；CI 镜像用官方代理
+        GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
+        GOSUMDB: ${GOSUMDB:-sum.golang.google.cn}
+    # 本地默认本地 tag；生产可 API_IMAGE=ghcr.io/iiileo/nairo-api:latest
+    image: ${API_IMAGE:-nairo-api:dev}
     container_name: nairo-api
     restart: unless-stopped
     ports:
