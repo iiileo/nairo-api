@@ -739,7 +739,9 @@ function SystemSettingsPage() {
                       version: Number(values.version) || 1,
                       match_keywords: values.match_keywords || [],
                       ignore_keywords: values.ignore_keywords || [],
-                      sanitize_patterns: values.sanitize_patterns || [],
+                      sanitize_patterns: ((values.sanitize_patterns || []) as string[])
+                        .map((s) => String(s || '').trim())
+                        .filter(Boolean),
                       amount_patterns: amount_patterns.map((p) => ({
                         name: String(p.name || '').trim() || 'pattern',
                         regex: String(p.regex || '').trim(),
@@ -812,18 +814,51 @@ function SystemSettingsPage() {
                       forceRender: true,
                       children: (
                         <>
-                          <Form.Item
-                            name="sanitize_patterns"
-                            label="③ 文本清洗正则"
-                            extra="取金额前去掉噪声，例如微信汇总角标 [2条]"
-                          >
-                            <Select
-                              mode="tags"
-                              tokenSeparators={['\n']}
-                              placeholder="输入正则后回车"
-                              optionLabelProp="value"
-                            />
-                          </Form.Item>
+                          <Typography.Text strong style={{ display: 'block', marginBottom: 4 }}>
+                            ③ 文本清洗正则
+                          </Typography.Text>
+                          <Typography.Paragraph type="secondary" style={{ marginTop: 0, marginBottom: 8 }}>
+                            取金额前去掉噪声，例如微信汇总角标 [2条]
+                          </Typography.Paragraph>
+                          <Form.List name="sanitize_patterns">
+                            {(fields, { add, remove }) => (
+                              <Space orientation="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
+                                {fields.map((field) => (
+                                  <Row key={field.key} gutter={8} align="top">
+                                    <Col flex="auto">
+                                      <Form.Item
+                                        {...field}
+                                        name={[field.name]}
+                                        rules={[{ required: true, message: '正则不能为空' }]}
+                                        style={{ marginBottom: 0 }}
+                                      >
+                                        <Input
+                                          placeholder="例如 \[\s*\d+\s*条\s*]"
+                                          style={{ fontFamily: 'monospace' }}
+                                        />
+                                      </Form.Item>
+                                    </Col>
+                                    <Col flex="none">
+                                      <Button
+                                        type="text"
+                                        danger
+                                        icon={<MinusCircle {...icon} />}
+                                        onClick={() => remove(field.name)}
+                                      />
+                                    </Col>
+                                  </Row>
+                                ))}
+                                <Button
+                                  type="dashed"
+                                  icon={<Plus {...icon} />}
+                                  onClick={() => add('')}
+                                  block
+                                >
+                                  添加清洗正则
+                                </Button>
+                              </Space>
+                            )}
+                          </Form.List>
                           <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
                             ④ 金额正则（按顺序匹配）
                           </Typography.Text>
