@@ -1,10 +1,15 @@
 name: Docker image
 
+# 仅 tag 打包；main 推送不构建镜像
 on:
   push:
-    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "已存在的版本 tag（如 v1.2.3），留空则构建当前默认分支 HEAD（仅调试）"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -21,18 +26,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Image version args
         id: ver
         run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            VER="${GITHUB_REF_NAME#v}"
+          if [ -n "${{ inputs.tag }}" ]; then
+            REF="${{ inputs.tag }}"
           else
-            VER="sha-${GITHUB_SHA::7}"
+            REF="${GITHUB_REF_NAME}"
           fi
+          VER="${REF#v}"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "commit=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "buildtime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "ref=${REF}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -53,15 +62,16 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' || inputs.tag != '' }}
+            type=semver,pattern={{version}},value=v${{ steps.ver.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ steps.ver.outputs.version }}
+            type=raw,value=${{ steps.ver.outputs.version }}
             type=sha,prefix=sha-,format=short
           labels: |
             org.opencontainers.image.title=nairo-api
             org.opencontainers.image.description=Nairo payment API (console + admin embedded)
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.ver.outputs.version }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -80,4 +90,3 @@ jobs:
             GOSUMDB=sum.golang.org
           cache-from: type=gha
           cache-to: type=gha,mode=max
-

@@ -1,0 +1,77 @@
+name: Auto tag
+
+# main 合并/推送后自动打下一个 patch tag；tag 推送会触发 Docker image（amd64+arm64）
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "版本递增类型"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Skip conditions
+        id: skip
+        run: |
+          MSG=$(git log -1 --pretty=%B)
+          if echo "$MSG" | grep -qiE '\[skip tag\]|\[no tag\]'; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "commit message requests skip tag"
+            exit 0
+          fi
+          # 已在当前 commit 打过 tag 则跳过
+          if git tag --points-at HEAD | grep -qE '^v[0-9]'; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "HEAD already tagged: $(git tag --points-at HEAD | tr '\n' ' ')"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Bump and push tag
+        if: steps.skip.outputs.skip != 'true'
+        env:
+          BUMP: ${{ github.event_name == 'workflow_dispatch' && inputs.bump || 'patch' }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          LATEST=$(git tag -l 'v*' --sort=-v:refname | head -1 || true)
+          if [ -z "$LATEST" ]; then
+            MAJOR=0; MINOR=1; PATCH=0
+          else
+            VER="${LATEST#v}"
+            MAJOR=$(echo "$VER" | cut -d. -f1)
+            MINOR=$(echo "$VER" | cut -d. -f2)
+            PATCH=$(echo "$VER" | cut -d. -f3)
+            MAJOR=${MAJOR:-0}; MINOR=${MINOR:-0}; PATCH=${PATCH:-0}
+          fi
+          case "$BUMP" in
+            major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
+            minor) MINOR=$((MINOR+1)); PATCH=0 ;;
+            *)     PATCH=$((PATCH+1)) ;;
+          esac
+          # 无历史 tag 时首次从 v0.1.0 开始（上面 PATCH 已是 0，但 patch bump 会变成 1）
+          if [ -z "$LATEST" ] && [ "$BUMP" = "patch" ]; then
+            MAJOR=0; MINOR=1; PATCH=0
+          fi
+          NEW="v${MAJOR}.${MINOR}.${PATCH}"
+          echo "latest=${LATEST:-<none>} bump=${BUMP} -> ${NEW}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$NEW" -m "Release ${NEW}"
+          git push origin "$NEW"
+          echo "Pushed ${NEW}"
