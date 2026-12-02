@@ -65,7 +65,6 @@ func main() {
 			v1.NewOpsHandler,
 			api.NewRouter,
 		),
-		fx.Invoke(admin.Bootstrap),
 		fx.Invoke(runtimeconfig.Bootstrap),
 		fx.Invoke(service.RegisterHeartbeatWatch),
 		fx.Invoke(service.RegisterNotifyWorker),

@@ -71,11 +71,9 @@ type WebConfig struct {
 }
 
 type AdminConfig struct {
-	Enabled           bool   `mapstructure:"enabled"`
-	JWTSecret         string `mapstructure:"jwt_secret"`
-	AccessTTLSeconds  int64  `mapstructure:"access_ttl_seconds"`
-	BootstrapUsername string `mapstructure:"bootstrap_username"`
-	BootstrapPassword string `mapstructure:"bootstrap_password"`
+	Enabled          bool   `mapstructure:"enabled"`
+	JWTSecret        string `mapstructure:"jwt_secret"`
+	AccessTTLSeconds int64  `mapstructure:"access_ttl_seconds"`
 }
 
 type ConsoleConfig struct {
@@ -176,11 +174,6 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("prod config: %s too short (min 16)", w.name)
 		}
 	}
-	if bp := strings.TrimSpace(c.Admin.BootstrapPassword); bp != "" {
-		if bp == "admin123" || len(bp) < 8 {
-			return fmt.Errorf("prod config: set a strong ADMIN_BOOTSTRAP_PASSWORD (min 8, not default)")
-		}
-	}
 	if c.SMTP.DevPrint {
 		return fmt.Errorf("prod config: set SMTP_DEV_PRINT=false and configure SMTP")
 	}
@@ -209,8 +202,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("admin.enabled", true)
 	v.SetDefault("admin.jwt_secret", "nairo-dev-secret-change-me")
 	v.SetDefault("admin.access_ttl_seconds", 86400)
-	v.SetDefault("admin.bootstrap_username", "")
-	v.SetDefault("admin.bootstrap_password", "")
 	v.SetDefault("console.jwt_secret", "nairo-console-dev-secret-change-me")
 	v.SetDefault("console.access_ttl_seconds", 900)
 	v.SetDefault("console.refresh_ttl_seconds", 604800)
@@ -250,8 +241,6 @@ func bindEnvs(v *viper.Viper) {
 	_ = v.BindEnv("admin.enabled", "ADMIN_ENABLED")
 	_ = v.BindEnv("admin.jwt_secret", "ADMIN_JWT_SECRET")
 	_ = v.BindEnv("admin.access_ttl_seconds", "ADMIN_ACCESS_TTL_SECONDS")
-	_ = v.BindEnv("admin.bootstrap_username", "ADMIN_BOOTSTRAP_USERNAME")
-	_ = v.BindEnv("admin.bootstrap_password", "ADMIN_BOOTSTRAP_PASSWORD")
 	_ = v.BindEnv("console.jwt_secret", "CONSOLE_JWT_SECRET")
 	_ = v.BindEnv("console.access_ttl_seconds", "CONSOLE_ACCESS_TTL_SECONDS")
 	_ = v.BindEnv("console.refresh_ttl_seconds", "CONSOLE_REFRESH_TTL_SECONDS")
