@@ -22,7 +22,7 @@
 | Admin | 运营端：订单 / 孤儿单 / 回调任务重放等 |
 | 安全 | App Secret 密封存储、prod 配置校验、限流 |
 
-技术栈：Go 1.25 · Gin · Ent · MySQL 8 · Uber FX；`index_web` / `console_web` / `admin_web` 构建后 embed 进单一二进制。
+技术栈：Go 1.27 · Gin · Ent · MySQL 8 · Uber FX；`index_web` / `console_web` / `admin_web` 构建后 embed 进单一二进制。
 
 ## 架构（简图）
 
@@ -41,7 +41,7 @@
 
 ### 依赖
 
-- Go 1.25+
+- Go 1.27+
 - MySQL 8.x（本地可用 Docker 单独起库）
 - Node.js 20+（改前端时需要；纯跑后端可用已构建 embed 或 `WEB_DEV=true`）
 

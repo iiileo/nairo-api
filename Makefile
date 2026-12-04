@@ -1,6 +1,7 @@
 .PHONY: run sync-web build-web generate-ent tidy build test fmt
 
-export GOTOOLCHAIN ?= go1.25.0
+# 使用本机已安装的 Go，禁止自动下载旧 toolchain
+export GOTOOLCHAIN ?= local
 
 VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT   ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)

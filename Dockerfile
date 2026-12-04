@@ -18,7 +18,7 @@ RUN cd console_web && BASE_PATH="${CONSOLE_BASE}" pnpm build \
  && cd ../admin_web && BASE_PATH="${ADMIN_BASE}" pnpm build
 
 # ---------- Go 编译（embed 静态资源）----------
-FROM golang:1.25-bookworm AS builder
+FROM golang:1.27-bookworm AS builder
 WORKDIR /src
 ARG VERSION=dev
 ARG COMMIT=none
