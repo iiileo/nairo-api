@@ -9,6 +9,7 @@ import {
   Menu,
   MoreHorizontal,
   MonitorSmartphone,
+  Radio,
   Settings2,
   Unlink,
   Wallet,
@@ -46,6 +47,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: '/', label: '总览', icon: LayoutDashboard },
       { to: '/accounts', label: '监控设备', icon: MonitorSmartphone },
+      { to: '/device-notify', label: '设备通知', icon: Radio },
       { to: '/orders', label: '订单', icon: ListOrdered },
       { to: '/orphans', label: '未匹配到账', icon: Unlink },
     ],
@@ -54,7 +56,7 @@ const navGroups: NavGroup[] = [
     title: '配置',
     items: [
       { to: '/settings', label: '金额微调', icon: Settings2 },
-      { to: '/notifications', label: '通知', icon: Bell },
+      { to: '/notifications', label: '机器人通知', icon: Bell },
       { to: '/wallet', label: '钱包流水', icon: Wallet },
     ],
   },

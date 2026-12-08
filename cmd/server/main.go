@@ -45,6 +45,7 @@ func main() {
 			service.NewManualService,
 			service.NewConsoleAuthService,
 			service.NewConsoleMerchantService,
+			service.NewDeviceNotifyHub,
 
 			v1.NewHealthHandler,
 			v1.NewAdminAuthHandler,
@@ -60,6 +61,7 @@ func main() {
 			v1.NewConsoleAuthHandler,
 			v1.NewConsoleMerchantHandler,
 			v1.NewConsoleRechargeHandler,
+			v1.NewConsoleDeviceNotifyHandler,
 			v1.NewNotifyJobHandler,
 			v1.NewExportHandler,
 			v1.NewOpsHandler,

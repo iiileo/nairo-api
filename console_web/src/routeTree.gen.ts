@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as DevelopersRouteImport } from './routes/developers'
+import { Route as DeviceNotifyRouteImport } from './routes/device-notify'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -36,6 +37,11 @@ const AccountsRoute = AccountsRouteImport.update({
 const DevelopersRoute = DevelopersRouteImport.update({
   id: '/developers',
   path: '/developers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeviceNotifyRoute = DeviceNotifyRouteImport.update({
+  id: '/device-notify',
+  path: '/device-notify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuideRoute = GuideRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/developers': typeof DevelopersRoute
+  '/device-notify': typeof DeviceNotifyRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/developers': typeof DevelopersRoute
+  '/device-notify': typeof DeviceNotifyRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/developers': typeof DevelopersRoute
+  '/device-notify': typeof DeviceNotifyRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/developers'
+    | '/device-notify'
     | '/guide'
     | '/login'
     | '/notifications'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/developers'
+    | '/device-notify'
     | '/guide'
     | '/login'
     | '/notifications'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/developers'
+    | '/device-notify'
     | '/guide'
     | '/login'
     | '/notifications'
@@ -187,6 +199,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
   DevelopersRoute: typeof DevelopersRoute
+  DeviceNotifyRoute: typeof DeviceNotifyRoute
   GuideRoute: typeof GuideRoute
   LoginRoute: typeof LoginRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -220,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/developers'
       fullPath: '/developers'
       preLoaderRoute: typeof DevelopersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/device-notify': {
+      id: '/device-notify'
+      path: '/device-notify'
+      fullPath: '/device-notify'
+      preLoaderRoute: typeof DeviceNotifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guide': {
@@ -299,6 +319,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
   DevelopersRoute: DevelopersRoute,
+  DeviceNotifyRoute: DeviceNotifyRoute,
   GuideRoute: GuideRoute,
   LoginRoute: LoginRoute,
   NotificationsRoute: NotificationsRoute,

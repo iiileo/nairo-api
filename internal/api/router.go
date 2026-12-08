@@ -41,6 +41,7 @@ func NewRouter(
 	consoleAuth *v1.ConsoleAuthHandler,
 	consoleMerchant *v1.ConsoleMerchantHandler,
 	consoleRecharge *v1.ConsoleRechargeHandler,
+	consoleDeviceNotify *v1.ConsoleDeviceNotifyHandler,
 	notifyJobs *v1.NotifyJobHandler,
 	exportH *v1.ExportHandler,
 	ops *v1.OpsHandler,
@@ -93,6 +94,9 @@ func NewRouter(
 			consoleG.POST("/register", middleware.RateLimit(0.2, 3), consoleAuth.Register)
 			consoleG.POST("/refresh", consoleAuth.Refresh)
 			consoleG.POST("/logout", consoleAuth.Logout)
+			// WebSocket：握手时用 query token，不走 Bearer 中间件
+			consoleG.GET("/device-notify/ws", consoleDeviceNotify.DeviceNotifyWS)
+
 			cz := consoleG.Group("")
 			cz.Use(middleware.ConsoleAuth(consoleTM))
 			{

@@ -20,12 +20,20 @@ type AppPushHandler struct {
 	push *service.AppPushService
 	acct *service.AccountService
 	bot  *service.BotNotifyService
+	hub  *service.DeviceNotifyHub
 	cfg  *config.Config
 	log  *logger.Logger
 }
 
-func NewAppPushHandler(push *service.AppPushService, acct *service.AccountService, bot *service.BotNotifyService, cfg *config.Config, log *logger.Logger) *AppPushHandler {
-	return &AppPushHandler{push: push, acct: acct, bot: bot, cfg: cfg, log: log}
+func NewAppPushHandler(
+	push *service.AppPushService,
+	acct *service.AccountService,
+	bot *service.BotNotifyService,
+	hub *service.DeviceNotifyHub,
+	cfg *config.Config,
+	log *logger.Logger,
+) *AppPushHandler {
+	return &AppPushHandler{push: push, acct: acct, bot: bot, hub: hub, cfg: cfg, log: log}
 }
 
 // heartbeatBody 心跳成功响应：始终带 config_ver；与客户端 config_ver 不一致时附带完整 config。

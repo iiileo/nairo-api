@@ -39,7 +39,7 @@ type AmountPattern struct {
 
 func DefaultAppMatchRules() AppMatchRules {
 	return AppMatchRules{
-		Version: 2,
+		Version: 3,
 		WatchPackages: map[string]string{
 			"wechat": "com.tencent.mm",
 			"alipay": "com.eg.android.AlipayGphone",
@@ -49,7 +49,8 @@ func DefaultAppMatchRules() AppMatchRules {
 			"经营账户提现", "结算到账", "佣金到账",
 			"你已支付", "你支付了", "付款成功", "支付成功", "已付款",
 			"转账成功", "向商家付款", "付款给",
-			"服务通知", "账单", "对账单", "月度", "活动",
+			// 勿用过短词如「活动」：支付宝收款正文常带「发起店铺充值活动」
+			"服务通知", "账单", "对账单", "月度",
 			"碰一下", "0元领", "限量发放", "恢复原价",
 			"昨日收款", "今日收款", "笔，总计", "笔总计",
 			"红包封面", "好友推荐", "新的朋友", "语音通话", "视频通话",

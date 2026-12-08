@@ -8,11 +8,11 @@ export function feeLabel(bps: number | null | undefined): string {
   return `${(n / 100).toFixed(2)}%`
 }
 
-/** 统一展示：YYYY-MM-DD HH:mm:ss */
-export function shortTime(v: string | null | undefined): string {
-  if (!v) return '—'
-  const d = new Date(v)
-  if (Number.isNaN(d.getTime())) return v
+/** 统一展示：YYYY-MM-DD HH:mm:ss；支持 ISO 字符串或毫秒时间戳 */
+export function shortTime(v: string | number | null | undefined): string {
+  if (v == null || v === '') return '—'
+  const d = typeof v === 'number' ? new Date(v) : new Date(v)
+  if (Number.isNaN(d.getTime())) return String(v)
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
     `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
