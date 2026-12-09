@@ -1,9 +1,10 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Copy, Plus, QrCode, RefreshCw, ScanLine, Trash2 } from 'lucide-react'
+import { Copy, Plus, QrCode, Radio, RefreshCw, ScanLine, Trash2 } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Shell } from '@/components/Shell'
+import { DeviceNotifyDrawer } from '@/components/DeviceNotifyDrawer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -47,6 +48,7 @@ function AccountsPage() {
   const confirm = useConfirm()
   const [items, setItems] = useState<AccountItem[]>([])
   const [createOpen, setCreateOpen] = useState(false)
+  const [notifyOpen, setNotifyOpen] = useState(false)
   const [bind, setBind] = useState<AppBindConfig | null>(null)
   const [qrDataURL, setQrDataURL] = useState('')
   const [picked, setPicked] = useState<string[]>(['wechat', 'alipay'])
@@ -230,16 +232,26 @@ function AccountsPage() {
             管理收款监听设备与渠道；收款码请进入对应设备页面维护。
           </p>
         </div>
-        <Button
-          className="h-11 w-full sm:h-9 sm:w-auto"
-          onClick={() => {
-            setPicked(['wechat', 'alipay'])
-            setCreateOpen(true)
-          }}
-        >
-          <Plus className="size-4" />
-          添加设备
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Button
+            variant="outline"
+            className="h-11 w-full sm:h-9 sm:w-auto"
+            onClick={() => setNotifyOpen(true)}
+          >
+            <Radio className="size-4" />
+            设备通知
+          </Button>
+          <Button
+            className="h-11 w-full sm:h-9 sm:w-auto"
+            onClick={() => {
+              setPicked(['wechat', 'alipay'])
+              setCreateOpen(true)
+            }}
+          >
+            <Plus className="size-4" />
+            添加设备
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -462,6 +474,7 @@ function AccountsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DeviceNotifyDrawer open={notifyOpen} onOpenChange={setNotifyOpen} />
     </Shell>
   )
 }

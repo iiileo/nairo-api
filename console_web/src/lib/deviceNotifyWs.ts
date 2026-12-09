@@ -64,31 +64,45 @@ export function connectDeviceNotify(opts: {
 
   const open = async () => {
     if (closed) return
+    clearTimers()
     opts.onState?.('connecting')
     const ok = await ensureAuth()
+    if (closed) return
     const token = getToken()
     if (!ok || !token) {
       opts.onState?.('error', 'unauthorized')
       scheduleRetry()
       return
     }
+    let sock: WebSocket
     try {
-      ws = new WebSocket(wsURL(token))
+      sock = new WebSocket(wsURL(token))
     } catch {
       opts.onState?.('error', 'create_failed')
       scheduleRetry()
       return
     }
-    ws.onopen = () => {
+    ws = sock
+    sock.onopen = () => {
+      if (closed || ws !== sock) {
+        try {
+          sock.close()
+        } catch {
+          /* ignore */
+        }
+        return
+      }
       attempt = 0
+      clearTimers()
       opts.onState?.('open')
       pingTimer = setInterval(() => {
-        if (ws?.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'ping' }))
+        if (ws === sock && sock.readyState === WebSocket.OPEN) {
+          sock.send(JSON.stringify({ type: 'ping' }))
         }
       }, 25_000)
     }
-    ws.onmessage = (ev) => {
+    sock.onmessage = (ev) => {
+      if (closed || ws !== sock) return
       let data: unknown
       try {
         data = JSON.parse(String(ev.data))
@@ -101,14 +115,16 @@ export function connectDeviceNotify(opts: {
         opts.onMessage(data as DeviceNotifyMessage)
       }
     }
-    ws.onerror = () => {
+    sock.onerror = () => {
+      if (closed || ws !== sock) return
       opts.onState?.('error', 'socket_error')
     }
-    ws.onclose = () => {
+    sock.onclose = (ev) => {
+      if (ws !== sock) return
       clearTimers()
       ws = null
       if (!closed) {
-        opts.onState?.('closed')
+        opts.onState?.('closed', ev.reason || String(ev.code || ''))
         scheduleRetry()
       }
     }

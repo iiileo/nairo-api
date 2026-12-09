@@ -43,6 +43,13 @@ func (c *HubConn) WriteJSON(v any) error {
 	return c.ws.WriteJSON(v)
 }
 
+func (c *HubConn) WritePing() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_ = c.ws.SetWriteDeadline(time.Now().Add(8 * time.Second))
+	return c.ws.WriteMessage(websocket.PingMessage, nil)
+}
+
 // DeviceNotifyHub 按商户 user_id 扇出设备通知到 Console WebSocket。
 type DeviceNotifyHub struct {
 	mu    sync.RWMutex

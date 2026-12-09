@@ -68,6 +68,25 @@ func (h *ConsoleDeviceNotifyHandler) DeviceNotifyWS(c *gin.Context) {
 		return nil
 	})
 
+	// 服务端定时发 WS Ping，兼容反向代理空闲超时，并检测死连接
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				if err := sub.WritePing(); err != nil {
+					_ = conn.Close()
+					return
+				}
+			}
+		}
+	}()
+
 	for {
 		_, raw, err := conn.ReadMessage()
 		if err != nil {
@@ -92,34 +111,82 @@ func bearerOrQueryToken(c *gin.Context) string {
 	return strings.TrimSpace(c.Query("access_token"))
 }
 
+func normalizeOrigin(raw string) string {
+	return strings.TrimRight(strings.TrimSpace(raw), "/")
+}
+
+func stripDefaultPort(host string) string {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if strings.HasSuffix(host, ":80") {
+		return strings.TrimSuffix(host, ":80")
+	}
+	if strings.HasSuffix(host, ":443") {
+		return strings.TrimSuffix(host, ":443")
+	}
+	return host
+}
+
 func (h *ConsoleDeviceNotifyHandler) wsUpgrader() websocket.Upgrader {
 	allowed := map[string]struct{}{}
+	allowAll := false
 	if h.cfg != nil {
 		for _, o := range strings.Split(h.cfg.Server.AllowedOrigins, ",") {
-			o = strings.TrimSpace(o)
-			if o != "" {
-				allowed[o] = struct{}{}
+			o = normalizeOrigin(o)
+			if o == "" {
+				continue
 			}
+			if o == "*" {
+				allowAll = true
+				continue
+			}
+			allowed[o] = struct{}{}
 		}
 	}
+	isProd := h.cfg != nil && (strings.EqualFold(strings.TrimSpace(h.cfg.Server.Mode), "prod") ||
+		strings.EqualFold(strings.TrimSpace(h.cfg.Server.Mode), "production"))
+
+	var publicHost string
+	if h.cfg != nil && strings.TrimSpace(h.cfg.Pay.PublicBaseURL) != "" {
+		if pu, err := url.Parse(strings.TrimSpace(h.cfg.Pay.PublicBaseURL)); err == nil && pu.Host != "" {
+			publicHost = stripDefaultPort(pu.Host)
+		}
+	}
+
 	return websocket.Upgrader{
 		ReadBufferSize:  1024,
 		WriteBufferSize: 4096,
 		CheckOrigin: func(r *http.Request) bool {
-			origin := strings.TrimSpace(r.Header.Get("Origin"))
-			if origin == "" {
+			origin := normalizeOrigin(r.Header.Get("Origin"))
+			if origin == "" || allowAll {
 				return true
 			}
 			if len(allowed) > 0 {
 				_, ok := allowed[origin]
 				return ok
 			}
-			// 未配置白名单时允许同源（console SPA 与 API 同域）
+			// 非生产环境未配置白名单时放宽（兼容 Vite 本地开发代理/端口差异）
+			if !isProd {
+				return true
+			}
+			// 生产环境未配置白名单时：允许与 Host / X-Forwarded-Host / PublicBaseURL 同源
 			u, err := url.Parse(origin)
-			if err != nil {
+			if err != nil || u.Host == "" {
 				return false
 			}
-			return strings.EqualFold(u.Host, r.Host)
+			originHost := stripDefaultPort(u.Host)
+			if originHost == stripDefaultPort(r.Host) {
+				return true
+			}
+			if xfh := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); xfh != "" {
+				first := strings.TrimSpace(strings.Split(xfh, ",")[0])
+				if originHost == stripDefaultPort(first) {
+					return true
+				}
+			}
+			if publicHost != "" && originHost == publicHost {
+				return true
+			}
+			return false
 		},
 	}
 }
