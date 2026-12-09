@@ -91,7 +91,7 @@ Compose 默认把 API 映射到 `8088`，MySQL 通过 `host.docker.internal` 访
 1. 推送 `main` → CI 测试 + **Auto tag** 自动打下一个 `v*`（默认 patch）并**直接构建**镜像  
 2. `main` 本身**不会**单独触发 Docker；只有 tag 流程才打包  
 3. 人工 `git push origin vX.Y.Z` 也会触发 Docker  
-4. 平台：`linux/amd64` + `linux/arm64`
+4. 平台：`linux/amd64`
 
 镜像：
 

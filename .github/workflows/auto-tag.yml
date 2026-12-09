@@ -1,6 +1,6 @@
 name: Auto tag
 
-# main 推送：自动打下一个 patch tag，并直接调用 Docker 构建（amd64+arm64）
+# main 推送：自动打下一个 patch tag，并直接调用 Docker 构建（linux/amd64）
 # 说明：GITHUB_TOKEN 推送的 tag 不会再触发其他 workflow，故在此显式调用 Docker image
 on:
   push:
