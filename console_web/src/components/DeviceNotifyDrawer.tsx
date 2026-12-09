@@ -1,5 +1,6 @@
-import { Radio, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Radio, RefreshCw, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,15 +10,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import {
-  connectDeviceNotify,
-  type DeviceNotifyConnState,
-  type DeviceNotifyMessage,
-} from '@/lib/deviceNotifyWs'
+import { api, type AccountItem, type DeviceNotifyItem } from '@/lib/api'
 import { shortTime } from '@/lib/format'
+import { labels } from '@/lib/labels'
 import { cn } from '@/lib/utils'
-
-const MAX_ITEMS = 200
 
 function channelLabel(ch: string) {
   switch (ch) {
@@ -30,76 +26,107 @@ function channelLabel(ch: string) {
   }
 }
 
-function stateLabel(s: DeviceNotifyConnState) {
-  switch (s) {
-    case 'open':
-      return '已连接'
-    case 'connecting':
-      return '连接中'
-    case 'closed':
-      return '已断开，重连中'
-    case 'error':
-      return '连接异常'
+function matchStatusLabel(item: DeviceNotifyItem) {
+  if (item.matched) return '已匹配'
+  switch (item.match_status) {
+    case 'ignored':
+      return '已忽略'
+    case 'no_match':
+      return '未匹配'
+    case 'no_amount':
+      return '无金额'
+    case 'zero_amount':
+      return '金额为0'
+    case 'bad_amount':
+      return '金额无效'
     default:
-      return '未连接'
+      return '未匹配'
   }
 }
 
 export function DeviceNotifyDrawer({
-  open,
-  onOpenChange,
+  account,
+  onClose,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  account: AccountItem | null
+  onClose: () => void
 }) {
-  const [items, setItems] = useState<DeviceNotifyMessage[]>([])
-  const [state, setState] = useState<DeviceNotifyConnState>('idle')
+  const [items, setItems] = useState<DeviceNotifyItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const [onlyMatched, setOnlyMatched] = useState(false)
 
-  useEffect(() => {
-    if (!open) return
-    return connectDeviceNotify({
-      onState: setState,
-      onMessage: (msg) => {
-        setItems((prev) => {
-          if (msg.raw_key && prev.some((x) => x.raw_key === msg.raw_key)) return prev
-          return [msg, ...prev].slice(0, MAX_ITEMS)
-        })
-      },
-    })
-  }, [open])
+  const accountId = account?.id ?? ''
 
-  const visible = useMemo(
-    () => (onlyMatched ? items.filter((x) => x.matched) : items),
-    [items, onlyMatched],
+  const load = useCallback(
+    async (silent = false) => {
+      if (!accountId) return
+      if (!silent) setLoading(true)
+      try {
+        const res = await api.deviceNotifies(accountId, {
+          only_matched: onlyMatched,
+          limit: 100,
+        })
+        setItems(res.items ?? [])
+      } catch {
+        if (!silent) toast.error('加载设备通知失败')
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [accountId, onlyMatched],
   )
 
+  useEffect(() => {
+    if (!accountId) {
+      setItems([])
+      return
+    }
+    void load(false)
+    const timer = window.setInterval(() => {
+      void load(true)
+    }, 5_000)
+    return () => window.clearInterval(timer)
+  }, [accountId, load])
+
+  async function handleClear() {
+    if (!accountId || clearing) return
+    setClearing(true)
+    try {
+      await api.clearDeviceNotifies(accountId)
+      setItems([])
+      toast.success('已清空该设备通知记录')
+    } catch {
+      toast.error('清空失败')
+    } finally {
+      setClearing(false)
+    }
+  }
+
+  const deviceTitle = account
+    ? account.name || account.channel_label || labels.channel(account.channel)
+    : ''
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={!!account} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
         className="flex w-full flex-col gap-0 p-0 sm:max-w-lg md:max-w-xl"
       >
         <SheetHeader className="border-b border-border px-5 py-4 pr-12 text-left">
           <SheetTitle className="flex items-center gap-2 text-base">
-            <Radio className="size-4 text-primary" />
-            设备通知
+            <Radio className="size-4 shrink-0 text-primary" />
+            <span className="truncate">设备通知 · {deviceTitle}</span>
           </SheetTitle>
           <SheetDescription>
-            App 监听微信 / 支付宝通知后经 WebSocket 直推；空标题空正文已过滤。
+            展示该监控设备上报并入库的通知记录（每 5 秒自动刷新）。
           </SheetDescription>
           <div className="flex flex-wrap items-center gap-2 pt-2">
-            <Badge
-              variant="outline"
-              className={cn(
-                state === 'open' && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700',
-                (state === 'connecting' || state === 'closed') &&
-                  'border-amber-500/40 bg-amber-500/10 text-amber-700',
-                state === 'error' && 'border-destructive/40 bg-destructive/10 text-destructive',
-              )}
-            >
-              {stateLabel(state)}
-            </Badge>
+            {account ? (
+              <Badge variant={account.online ? 'default' : 'secondary'}>
+                {account.online ? 'App 在线' : 'App 离线'}
+              </Badge>
+            ) : null}
             <Button
               type="button"
               variant={onlyMatched ? 'default' : 'outline'}
@@ -107,15 +134,26 @@ export function DeviceNotifyDrawer({
               className="h-7 px-2.5 text-xs"
               onClick={() => setOnlyMatched((v) => !v)}
             >
-              {onlyMatched ? '仅收款' : '全部'}
+              {onlyMatched ? '仅已匹配' : '全部'}
             </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
               className="h-7 px-2.5 text-xs"
-              onClick={() => setItems([])}
-              disabled={items.length === 0}
+              onClick={() => void load(false)}
+              disabled={loading}
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+              刷新
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => void handleClear()}
+              disabled={clearing || items.length === 0}
             >
               <Trash2 className="size-3.5" />
               清空
@@ -124,32 +162,50 @@ export function DeviceNotifyDrawer({
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {visible.length === 0 ? (
+          {loading && items.length === 0 ? (
             <div className="rounded-xl border border-dashed px-4 py-16 text-center text-sm text-muted-foreground">
-              {state === 'open'
-                ? '已连接，等待手机推送通知…'
-                : '正在连接实时通道，请确认已扫码绑定设备且 App 在线'}
+              加载中…
+            </div>
+          ) : items.length === 0 ? (
+            <div className="rounded-xl border border-dashed px-4 py-16 text-center text-sm text-muted-foreground">
+              暂无该设备的通知记录
             </div>
           ) : (
             <ul className="space-y-2.5">
-              {visible.map((item) => (
+              {items.map((item) => (
                 <li
-                  key={item.raw_key || `${item.received_at}-${item.title}`}
+                  key={item.id}
                   className="rounded-xl border bg-card px-4 py-3 shadow-sm"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant="secondary">{channelLabel(item.channel)}</Badge>
                         {item.matched ? (
                           <Badge className="bg-emerald-600 hover:bg-emerald-600">已匹配</Badge>
                         ) : (
-                          <Badge variant="outline">未匹配</Badge>
+                          <Badge variant="outline">{matchStatusLabel(item)}</Badge>
                         )}
                         {item.amount_hint ? (
-                          <span className="text-sm font-semibold text-primary">
-                            ¥{item.amount_hint}
-                          </span>
+                          <Badge
+                            variant="outline"
+                            className="border-primary/40 bg-primary/10 font-mono text-primary"
+                          >
+                            金额 ¥{item.amount_hint}
+                          </Badge>
+                        ) : null}
+                        {item.match_keyword ? (
+                          <Badge
+                            variant="outline"
+                            className="border-sky-500/40 bg-sky-500/10 text-sky-700"
+                          >
+                            关键字：{item.match_keyword}
+                          </Badge>
+                        ) : null}
+                        {item.source ? (
+                          <Badge variant="outline" className="text-[10px] uppercase text-muted-foreground">
+                            {item.source}
+                          </Badge>
                         ) : null}
                       </div>
                       <div className="break-words text-sm font-semibold leading-snug">
@@ -163,9 +219,8 @@ export function DeviceNotifyDrawer({
                       ) : null}
                     </div>
                     <div className="shrink-0 text-right text-xs text-muted-foreground">
-                      <div>{item.account_name || item.callback_id}</div>
                       <div>{item.app_label || item.package_name}</div>
-                      <div>{shortTime(item.posted_at || item.received_at)}</div>
+                      <div>{shortTime(item.posted_at || item.created_at)}</div>
                     </div>
                   </div>
                 </li>

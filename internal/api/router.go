@@ -62,6 +62,7 @@ func NewRouter(
 	engine.POST("/app/push/:callback_id", middleware.RateLimit(5, 20), appPush.Push)
 	engine.POST("/app/heartbeat", middleware.RateLimit(10, 40), appPush.Heartbeat)
 	engine.GET("/app/heartbeat/ws", appPush.HeartbeatWS)
+	engine.POST("/app/notify", middleware.RateLimit(20, 60), appPush.DeviceNotify)
 	engine.POST("/app/bind", middleware.RateLimit(2, 10), appPush.Bind)
 	engine.POST("/app/unbind", middleware.RateLimit(2, 10), appPush.Unbind)
 	engine.GET("/checkout/:order_id", publicCheckout.Page)
@@ -94,8 +95,6 @@ func NewRouter(
 			consoleG.POST("/register", middleware.RateLimit(0.2, 3), consoleAuth.Register)
 			consoleG.POST("/refresh", consoleAuth.Refresh)
 			consoleG.POST("/logout", consoleAuth.Logout)
-			// WebSocket：握手时用 query token，不走 Bearer 中间件
-			consoleG.GET("/device-notify/ws", consoleDeviceNotify.DeviceNotifyWS)
 
 			cz := consoleG.Group("")
 			cz.Use(middleware.ConsoleAuth(consoleTM))
@@ -112,6 +111,8 @@ func NewRouter(
 				cz.POST("/accounts/:id/channels", consoleMerchant.UpdateChannels)
 				cz.DELETE("/accounts/:id", consoleMerchant.DeleteAccount)
 				cz.POST("/accounts/:id/release-phone", consoleMerchant.ReleasePhone)
+				cz.GET("/accounts/:id/device-notifies", consoleDeviceNotify.List)
+				cz.DELETE("/accounts/:id/device-notifies", consoleDeviceNotify.Clear)
 				cz.GET("/accounts/:id/pay-codes", consoleMerchant.ListPayCodes)
 				cz.POST("/pay-codes", consoleMerchant.CreatePayCode)
 				cz.DELETE("/pay-codes/:id", consoleMerchant.DeletePayCode)

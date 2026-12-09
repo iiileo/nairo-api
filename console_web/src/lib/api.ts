@@ -22,6 +22,28 @@ export class ApiError extends Error {
   }
 }
 
+export type DeviceNotifyItem = {
+  id: string
+  account_id: string
+  callback_id: string
+  device_id?: string
+  source: string
+  package_name: string
+  app_label: string
+  title: string
+  body: string
+  ticker?: string
+  channel: string
+  amount_hint?: string
+  matched: boolean
+  match_status?: string
+  match_keyword?: string
+  match_reason?: string
+  raw_key?: string
+  posted_at: string
+  created_at: string
+}
+
 export type TokenBundle = {
   token: string
   renew: string
@@ -537,4 +559,20 @@ export const api = {
     }),
   batchIgnoreOrphans: (body: { ids: string[]; remark?: string }) =>
     request<BatchManualResult>('POST', '/api/v1/console/orphans/batch-ignore', body),
+
+  deviceNotifies: (accountId: string, params?: { only_matched?: boolean; limit?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.only_matched) qs.set('only_matched', 'true')
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const q = qs.toString()
+    return request<{ items: DeviceNotifyItem[] }>(
+      'GET',
+      `/api/v1/console/accounts/${accountId}/device-notifies${q ? `?${q}` : ''}`,
+    )
+  },
+  clearDeviceNotifies: (accountId: string) =>
+    request<{ ok: boolean; deleted: number }>(
+      'DELETE',
+      `/api/v1/console/accounts/${accountId}/device-notifies`,
+    ),
 }

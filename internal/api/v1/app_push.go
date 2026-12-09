@@ -17,23 +17,23 @@ import (
 )
 
 type AppPushHandler struct {
-	push *service.AppPushService
-	acct *service.AccountService
-	bot  *service.BotNotifyService
-	hub  *service.DeviceNotifyHub
-	cfg  *config.Config
-	log  *logger.Logger
+	push     *service.AppPushService
+	acct     *service.AccountService
+	bot      *service.BotNotifyService
+	notifies *service.DeviceNotifyService
+	cfg      *config.Config
+	log      *logger.Logger
 }
 
 func NewAppPushHandler(
 	push *service.AppPushService,
 	acct *service.AccountService,
 	bot *service.BotNotifyService,
-	hub *service.DeviceNotifyHub,
+	notifies *service.DeviceNotifyService,
 	cfg *config.Config,
 	log *logger.Logger,
 ) *AppPushHandler {
-	return &AppPushHandler{push: push, acct: acct, bot: bot, hub: hub, cfg: cfg, log: log}
+	return &AppPushHandler{push: push, acct: acct, bot: bot, notifies: notifies, cfg: cfg, log: log}
 }
 
 // heartbeatBody 心跳成功响应：始终带 config_ver；与客户端 config_ver 不一致时附带完整 config。
@@ -176,6 +176,95 @@ func (h *AppPushHandler) Heartbeat(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, h.heartbeatBody(c, acc, req.ConfigVer, nil))
+}
+
+type deviceNotifyReq struct {
+	CallbackID   string `json:"callback_id" binding:"required"`
+	T            int64  `json:"t" binding:"required"`
+	Nonce        string `json:"nonce" binding:"required"`
+	Sign         string `json:"sign" binding:"required"`
+	ConnType     string `json:"conn_type"`
+	DeviceID     string `json:"device_id"`
+	PackageName  string `json:"package_name"`
+	AppLabel     string `json:"app_label"`
+	Title        string `json:"title"`
+	Body         string `json:"body"`
+	Ticker       string `json:"ticker"`
+	PostedAt     int64  `json:"posted_at"`
+	Channel      string `json:"channel"`
+	AmountHint   string `json:"amount_hint"`
+	Matched      bool   `json:"matched"`
+	MatchStatus  string `json:"match_status"`
+	MatchKeyword string `json:"match_keyword"`
+	MatchReason  string `json:"match_reason"`
+	RawKey       string `json:"raw_key"`
+}
+
+// DeviceNotify App 经 HTTP 上报设备通知并入库（与 WS 心跳通道上的 type=notify 等价）。
+func (h *AppPushHandler) DeviceNotify(c *gin.Context) {
+	var req deviceNotifyReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "invalid_body"})
+		return
+	}
+	connType := strings.TrimSpace(req.ConnType)
+	if connType == "" {
+		connType = "http"
+	}
+	acc, err := h.acct.TouchHeartbeat(c.Request.Context(), service.AppHeartbeatInput{
+		CallbackID: req.CallbackID,
+		T:          req.T,
+		Nonce:      req.Nonce,
+		Sign:       req.Sign,
+		ConnType:   connType,
+		DeviceID:   req.DeviceID,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrBoundElsewhere):
+			c.JSON(http.StatusConflict, gin.H{"ok": false, "error": "bound_elsewhere"})
+		case errors.Is(err, service.ErrUnauthorized):
+			c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "error": "bad_sign"})
+		case errors.Is(err, service.ErrNotFound):
+			c.JSON(http.StatusNotFound, gin.H{"ok": false, "error": "not_found"})
+		case errors.Is(err, service.ErrInvalid):
+			c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "invalid_request"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "error": "server_error"})
+		}
+		return
+	}
+	if h.notifies == nil {
+		c.JSON(http.StatusOK, gin.H{"ok": true, "type": "notify_ack", "callback_id": acc.CallbackID})
+		return
+	}
+	skipped, err := h.notifies.Record(c.Request.Context(), acc, service.DeviceNotifyRecordInput{
+		Source:       "http",
+		DeviceID:     req.DeviceID,
+		PackageName:  req.PackageName,
+		AppLabel:     req.AppLabel,
+		Title:        req.Title,
+		Body:         req.Body,
+		Ticker:       req.Ticker,
+		PostedAtMs:   req.PostedAt,
+		Channel:      req.Channel,
+		AmountHint:   req.AmountHint,
+		Matched:      req.Matched,
+		MatchStatus:  req.MatchStatus,
+		MatchKeyword: req.MatchKeyword,
+		MatchReason:  req.MatchReason,
+		RawKey:       req.RawKey,
+	})
+	if err != nil {
+		h.log.Error(c.Request.Context(), "record http device notify failed", "account_id", acc.ID, "err", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "error": "server_error"})
+		return
+	}
+	resp := gin.H{"ok": true, "type": "notify_ack", "callback_id": acc.CallbackID}
+	if skipped {
+		resp["skipped"] = true
+	}
+	c.JSON(http.StatusOK, resp)
 }
 
 type appBindReq struct {

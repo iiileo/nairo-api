@@ -117,11 +117,36 @@ func (c *Client) WithTx(ctx context.Context, fn func(tx *ent.Tx) error) error {
 	return tx.Commit()
 }
 
-// applyPatches：ent Schema.Create 不会扩大已有列，这里补齐兼容性变更。
+// applyPatches：ent Schema.Create 不会扩大已有列，这里补齐兼容性变更与独立日志表。
 func applyPatches(ctx context.Context, db *sql.DB) error {
 	stmts := []string{
 		`ALTER TABLE payment_accounts MODIFY COLUMN app_conn_type VARCHAR(16) NULL COMMENT '连接类型：http/ws'`,
 		`ALTER TABLE platform_settings MODIFY COLUMN value LONGTEXT NOT NULL COMMENT '配置值（可存 JSON）'`,
+		`CREATE TABLE IF NOT EXISTS device_notify_logs (
+			id BIGINT NOT NULL PRIMARY KEY COMMENT '雪花 ID',
+			user_id BIGINT NOT NULL COMMENT '商户用户 ID',
+			account_id BIGINT NOT NULL COMMENT '监控设备（支付账户）ID',
+			callback_id VARCHAR(64) NOT NULL COMMENT '设备回调标识',
+			device_id VARCHAR(128) NOT NULL DEFAULT '' COMMENT '上报手机设备标识',
+			source VARCHAR(16) NOT NULL DEFAULT 'ws' COMMENT '上报通道：ws/http',
+			package_name VARCHAR(128) NOT NULL DEFAULT '' COMMENT '来源应用包名',
+			app_label VARCHAR(64) NOT NULL DEFAULT '' COMMENT '来源应用名',
+			title VARCHAR(255) NOT NULL DEFAULT '' COMMENT '通知标题',
+			body TEXT NOT NULL COMMENT '通知正文',
+			ticker VARCHAR(255) NOT NULL DEFAULT '' COMMENT '通知 ticker',
+			channel VARCHAR(16) NOT NULL DEFAULT 'other' COMMENT '渠道：wechat/alipay/other',
+			amount_hint VARCHAR(32) NOT NULL DEFAULT '' COMMENT '解析金额',
+			matched TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否匹配收款',
+			match_status VARCHAR(32) NOT NULL DEFAULT '' COMMENT '匹配状态码',
+			match_keyword VARCHAR(128) NOT NULL DEFAULT '' COMMENT '命中关键字',
+			match_reason VARCHAR(512) NOT NULL DEFAULT '' COMMENT '匹配或忽略原因',
+			raw_key VARCHAR(255) NOT NULL DEFAULT '' COMMENT '通知去重键',
+			posted_at DATETIME(3) NOT NULL COMMENT '通知触发时间',
+			created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '入库时间',
+			INDEX idx_dnl_account_posted (account_id, posted_at),
+			INDEX idx_dnl_user_account_created (user_id, account_id, created_at),
+			INDEX idx_dnl_account_rawkey (account_id, raw_key)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='监控设备通知上报记录'`,
 	}
 	for _, s := range stmts {
 		if _, err := db.ExecContext(ctx, s); err != nil {

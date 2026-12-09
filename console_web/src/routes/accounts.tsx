@@ -48,7 +48,7 @@ function AccountsPage() {
   const confirm = useConfirm()
   const [items, setItems] = useState<AccountItem[]>([])
   const [createOpen, setCreateOpen] = useState(false)
-  const [notifyOpen, setNotifyOpen] = useState(false)
+  const [notifyAccount, setNotifyAccount] = useState<AccountItem | null>(null)
   const [bind, setBind] = useState<AppBindConfig | null>(null)
   const [qrDataURL, setQrDataURL] = useState('')
   const [picked, setPicked] = useState<string[]>(['wechat', 'alipay'])
@@ -232,26 +232,16 @@ function AccountsPage() {
             管理收款监听设备与渠道；收款码请进入对应设备页面维护。
           </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button
-            variant="outline"
-            className="h-11 w-full sm:h-9 sm:w-auto"
-            onClick={() => setNotifyOpen(true)}
-          >
-            <Radio className="size-4" />
-            设备通知
-          </Button>
-          <Button
-            className="h-11 w-full sm:h-9 sm:w-auto"
-            onClick={() => {
-              setPicked(['wechat', 'alipay'])
-              setCreateOpen(true)
-            }}
-          >
-            <Plus className="size-4" />
-            添加设备
-          </Button>
-        </div>
+        <Button
+          className="h-11 w-full sm:h-9 sm:w-auto"
+          onClick={() => {
+            setPicked(['wechat', 'alipay'])
+            setCreateOpen(true)
+          }}
+        >
+          <Plus className="size-4" />
+          添加设备
+        </Button>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -341,6 +331,15 @@ function AccountsPage() {
                       <QrCode className="size-4" />
                       收款码
                     </Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-10 sm:h-8"
+                    onClick={() => setNotifyAccount(a)}
+                  >
+                    <Radio className="size-4" />
+                    通知
                   </Button>
                   <Button
                     size="sm"
@@ -474,7 +473,7 @@ function AccountsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <DeviceNotifyDrawer open={notifyOpen} onOpenChange={setNotifyOpen} />
+      <DeviceNotifyDrawer account={notifyAccount} onClose={() => setNotifyAccount(null)} />
     </Shell>
   )
 }
